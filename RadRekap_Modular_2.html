@@ -1,0 +1,1558 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SIRadSINJAI — Logistik & Inventaris</title>
+
+  <!-- Font Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    if (typeof tailwind !== 'undefined') {
+      tailwind.config = { theme: { extend: { fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] } } } };
+    }
+  </script>
+
+  <!-- Pustaka Opsional (Chart.js, SheetJS, jsPDF) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js" defer></script>
+
+  <style>
+    :root { --card-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 1px rgba(15, 23, 42, 0.02); }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: #f4f7fa;
+      color: #0f172a;
+      font-size: 13px;
+      line-height: 1.4;
+      -webkit-font-smoothing: antialiased;
+    }
+    table, .tabular-nums { font-variant-numeric: tabular-nums; }
+    .dense-card { box-shadow: var(--card-shadow); border-color: rgba(226, 232, 240, 0.95); }
+    .dense-table th { padding-top: 0.45rem !important; padding-bottom: 0.45rem !important; font-size: 11px; letter-spacing: 0.01em; }
+    .dense-table td { padding-top: 0.4rem !important; padding-bottom: 0.4rem !important; font-size: 12px; }
+    .custom-scroll::-webkit-scrollbar { height: 5px; width: 5px; }
+    .custom-scroll::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 9999px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    @keyframes slideInRight { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+    .toast-enter { animation: slideInRight .2s ease-out forwards; }
+    @media print {
+      body { background: #fff !important; color: #000 !important; }
+      .no-print { display: none !important; }
+      .print-only { display: block !important; }
+      .print-card { box-shadow: none !important; border: 1px solid #cbd5e1 !important; break-inside: avoid; }
+    }
+
+    /* Smooth cross-page navigation & zero layout shift */
+    @view-transition { navigation: auto; }
+    html { overflow-y: scroll; scrollbar-gutter: stable; }
+    header { min-height: 54px; view-transition-name: sirad-header; }
+    main { animation: siradFadeIn 0.16s ease-out; }
+    @keyframes siradFadeIn { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* 10 Ambient Mood Colors (default: lime khas RSUD Sinjai, synced across all pages) */
+    html[data-mood="lime"],     body[data-mood="lime"]     { background: linear-gradient(135deg, #f3f9e8 0%, #f6f8fa 52%, #e9f5d8 100%) !important; }
+    html[data-mood="teal"],     body[data-mood="teal"]     { background: linear-gradient(135deg, #edf7f7 0%, #f5f8fa 52%, #e3f4f1 100%) !important; }
+    html[data-mood="ocean"],    body[data-mood="ocean"]    { background: linear-gradient(135deg, #edf5fc 0%, #f4f7fb 52%, #e2effa 100%) !important; }
+    html[data-mood="indigo"],   body[data-mood="indigo"]   { background: linear-gradient(135deg, #eff1fc 0%, #f5f6fb 52%, #e7ebfb 100%) !important; }
+    html[data-mood="emerald"],  body[data-mood="emerald"]  { background: linear-gradient(135deg, #ebf8f2 0%, #f4f8f6 52%, #dff4e9 100%) !important; }
+    html[data-mood="lavender"], body[data-mood="lavender"] { background: linear-gradient(135deg, #f5effb 0%, #f8f5fb 52%, #ece4f8 100%) !important; }
+    html[data-mood="rose"],     body[data-mood="rose"]     { background: linear-gradient(135deg, #fcf0f3 0%, #faf5f7 52%, #f8e4ea 100%) !important; }
+    html[data-mood="amber"],    body[data-mood="amber"]    { background: linear-gradient(135deg, #fcf6ea 0%, #faf8f4 52%, #f7ecd6 100%) !important; }
+    html[data-mood="slate"],    body[data-mood="slate"]    { background: linear-gradient(135deg, #f0f4f8 0%, #f4f7fa 52%, #e6ecf3 100%) !important; }
+    html[data-mood="sunset"],   body[data-mood="sunset"]   { background: linear-gradient(135deg, #fdf2ec 0%, #faf6f4 52%, #f9e6dc 100%) !important; }
+
+  </style>
+  <script>
+    (function(){
+      try {
+        var m = localStorage.getItem('radrekap_ambient_mood_v1') || 'lime';
+        document.documentElement.setAttribute('data-mood', m);
+        document.addEventListener('DOMContentLoaded', function(){ document.body.setAttribute('data-mood', m); });
+        if (document.body) document.body.setAttribute('data-mood', m);
+      } catch(e){}
+    })();
+  </script>
+</head>
+<body class="min-h-screen flex flex-col overflow-x-hidden">
+
+  <!-- Runtime Error Guard -->
+  <div id="globalErrorBanner" class="hidden bg-rose-600 text-white text-xs px-4 py-1.5 text-center font-medium no-print"></div>
+
+  <!-- ==================== HEADER ==================== -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.03)] no-print">
+    <div class="max-w-[1560px] mx-auto px-3 sm:px-5 flex flex-wrap items-center justify-between gap-2 py-2">
+      <div class="flex items-center gap-2 flex-wrap">
+        <a href="RadRekap_Modular_0.html" title="Beranda SIRadSINJAI" class="flex items-center gap-2 shrink-0 group">
+          <div class="w-8 h-8 rounded-lg bg-white border border-lime-300/80 shadow-sm flex items-center justify-center p-0.5 shrink-0">
+            <img src="data:image/png;base64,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" alt="RSUD Sinjai" class="w-full h-full object-contain" />
+          </div>
+          <span class="text-sm font-extrabold tracking-tight text-slate-900 group-hover:text-lime-700 transition">SIRadSINJAI</span>
+        </a>
+        <div class="inline-flex items-center p-0.5 rounded-lg bg-slate-100/90 border border-slate-200/80 text-[11px] font-semibold flex-wrap">
+              <a href="RadRekap_Modular_1.html?mod=modul1&tab=modalitas" class="px-2.5 py-1 rounded-md text-lime-900 hover:bg-lime-50 transition whitespace-nowrap">1. Rekapitulasi</a>
+              <a href="RadRekap_Modular_1.html?mod=modul2" class="px-2.5 py-1 rounded-md text-lime-900 hover:bg-lime-50 transition whitespace-nowrap">2. Pelaporan</a>
+              <a href="RadRekap_Modular_1.html?mod=modul3&sub=master" class="px-2.5 py-1 rounded-md text-lime-900 hover:bg-lime-50 transition whitespace-nowrap">3. Kinerja Staf</a>
+              <a href="RadRekap_Modular_1.html?mod=modul4&tab=standar" class="px-2.5 py-1 rounded-md text-lime-900 hover:bg-lime-50 transition whitespace-nowrap">4. Akreditasi</a>
+              <button type="button" id="navM2Mod5" onclick="RadMod2.switchModule('modul5')" class="px-2.5 py-1 rounded-md bg-indigo-600 text-white shadow-sm transition cursor-pointer whitespace-nowrap">5. Logistik</button>
+              <button type="button" id="navM2Mod6" onclick="RadMod2.switchModule('modul6')" class="px-2.5 py-1 rounded-md text-indigo-700 hover:bg-indigo-50 transition cursor-pointer whitespace-nowrap">6. Inventaris</button>
+              <a href="RadRekap_Modular_3.html?tab=1" class="px-2.5 py-1 rounded-md text-rose-700 hover:bg-rose-50 transition whitespace-nowrap">7. Jasa 🔒</a>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 flex-wrap">
+        <button type="button" onclick="RadMod2.exportExcel()" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200/80 transition cursor-pointer">
+          <span>Export Excel</span>
+        </button>
+        <button type="button" onclick="RadMod2.downloadPdf()" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/80 transition cursor-pointer">
+          <span>Unduh PDF</span>
+        </button>
+        <button type="button" onclick="RadMod2.openBridge()" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/80 transition cursor-pointer">
+          <span>Opsi</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN CONTENT ==================== -->
+  <main class="flex-1 max-w-[1560px] w-full mx-auto px-3 sm:px-5 py-3 space-y-3">
+
+    <!-- ======================================================================
+         MODUL 5: LOGISTIK BHP & MEDIA KONTRAS RADIOLOGI
+         ====================================================================== -->
+    <div id="m2Mod5Container" class="space-y-3">
+      <!-- 4 KPI Logistik -->
+      <section class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <div class="bg-white rounded-xl border dense-card px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <div><span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Item BHP &amp; Kontras</span><p id="logKpiB3Sub" class="text-[10px] text-slate-400">0 item berkategori B3</p></div>
+          <span id="logKpiTotal" class="text-xl font-extrabold text-teal-700 tabular-nums">0</span>
+        </div>
+        <div class="bg-white rounded-xl border border-amber-200/80 dense-card px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <div><span class="text-[10px] font-bold uppercase tracking-wider text-amber-700">Stok Menipis / Habis</span><p class="text-[10px] text-slate-400">≤ batas minimum stok</p></div>
+          <span id="logKpiLow" class="text-xl font-extrabold text-amber-600 tabular-nums">0</span>
+        </div>
+        <div class="bg-white rounded-xl border border-rose-200/80 dense-card px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <div><span class="text-[10px] font-bold uppercase tracking-wider text-rose-700">FEFO / Expired H-90</span><p class="text-[10px] text-slate-400">≤ 90 hari atau kedaluwarsa</p></div>
+          <span id="logKpiExp" class="text-xl font-extrabold text-rose-600 tabular-nums">0</span>
+        </div>
+        <div class="bg-white rounded-xl border dense-card px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <div class="min-w-0"><span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Nilai Persediaan</span><p id="logKpiMutSub" class="text-[10px] text-slate-400 truncate">0 mutasi bulan ini</p></div>
+          <span id="logKpiVal" class="text-base font-extrabold text-indigo-700 tabular-nums whitespace-nowrap">Rp 0</span>
+        </div>
+      </section>
+
+      <!-- Sub-Tab Navigasi Modul 5 -->
+      <div class="bg-white rounded-xl border dense-card px-2 py-1.5 flex flex-wrap items-center justify-between gap-2">
+        <div class="inline-flex items-center gap-1 flex-wrap">
+          <button type="button" data-m5-tab="stok" onclick="RadMod2.switchM5Tab('stok')" class="m5-tab-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-teal-600 text-white shadow-sm transition cursor-pointer">1. Master &amp; Kartu Stok</button>
+          <button type="button" data-m5-tab="mutasi" onclick="RadMod2.switchM5Tab('mutasi')" class="m5-tab-btn px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:bg-slate-100 transition cursor-pointer">2. Log Mutasi Masuk / Keluar</button>
+          <button type="button" data-m5-tab="suhu" onclick="RadMod2.switchM5Tab('suhu')" class="m5-tab-btn px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:bg-slate-100 transition cursor-pointer">3. Log Suhu &amp; B3 (AP 6.5)</button>
+        </div>
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <button type="button" onclick="RadMod2.openItemModal()" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-teal-600 hover:bg-teal-700 text-white shadow-sm cursor-pointer">+ Tambah Item BHP</button>
+          <button type="button" onclick="RadMod2.openMutasiModal()" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 cursor-pointer">+ Catat Mutasi</button>
+          <button type="button" onclick="RadMod2.openSuhuModal()" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 cursor-pointer">+ Catat Suhu</button>
+          <button type="button" onclick="RadMod2.resetLogistikDefault()" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-200 cursor-pointer">Reset Default</button>
+        </div>
+      </div>
+
+      <!-- SUB-PANEL 5.1: MASTER & KARTU STOK -->
+      <section id="m5Panel-stok" class="m5-panel bg-white rounded-xl border dense-card overflow-hidden">
+        <div class="px-4 py-2.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-xs sm:text-sm font-bold text-slate-900">1. Master &amp; Kartu Stok Media Kontras, Film &amp; BHP Radiologi</h3>
+            <p class="text-[11px] text-slate-400">Pengendalian stok real-time dengan peringatan batas minimum &amp; FEFO H-90 (STARKES PP 3.9.2 / AP 6.5).</p>
+          </div>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <input type="text" id="logSearchInput" oninput="RadMod2.renderMod5()" placeholder="Cari kode / nama / batch..." class="px-2.5 py-1 text-xs rounded-lg border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none w-40 sm:w-48" />
+            <select id="logCatFilter" onchange="RadMod2.renderMod5()" class="px-2 py-1 text-xs rounded-lg border border-slate-200 bg-slate-50">
+              <option value="ALL">Semua Kategori</option>
+              <option value="Media Kontras IV">Media Kontras IV</option>
+              <option value="Film & Kertas Thermal">Film &amp; Kertas Thermal</option>
+              <option value="Spuit & Infus Set">Spuit &amp; Infus Set</option>
+              <option value="BHP USG">BHP USG</option>
+              <option value="BHP Proteksi & Desinfektan">BHP Proteksi &amp; Desinfektan</option>
+              <option value="Lainnya">Lainnya</option>
+            </select>
+            <select id="logAlertFilter" onchange="RadMod2.renderMod5()" class="px-2 py-1 text-xs rounded-lg border border-slate-200 bg-slate-50">
+              <option value="ALL">Semua Kondisi</option>
+              <option value="LOW">Stok Menipis / Habis</option>
+              <option value="EXP">FEFO ≤ 90 Hr / Expired</option>
+              <option value="B3">Khusus Bahan B3</option>
+            </select>
+          </div>
+        </div>
+        <div class="overflow-x-auto custom-scroll">
+          <table class="w-full text-left border-collapse dense-table">
+            <thead class="bg-slate-50">
+              <tr class="text-slate-600 border-b border-slate-200">
+                <th class="px-3 font-semibold whitespace-nowrap">Kode</th>
+                <th class="px-3 font-semibold">Nama BHP / Media Kontras</th>
+                <th class="px-2.5 font-semibold whitespace-nowrap">Kategori</th>
+                <th class="px-2.5 font-semibold whitespace-nowrap">Batch &amp; Expired</th>
+                <th class="px-2.5 font-semibold text-right whitespace-nowrap">Stok / Min</th>
+                <th class="px-2.5 font-semibold text-right whitespace-nowrap">Harga Satuan</th>
+                <th class="px-2.5 font-semibold text-center">Status</th>
+                <th class="px-3 font-semibold text-right">Aksi Cepat</th>
+              </tr>
+            </thead>
+            <tbody id="tableLogStokBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- SUB-PANEL 5.2: LOG MUTASI MASUK / KELUAR -->
+      <section id="m5Panel-mutasi" class="m5-panel hidden space-y-3">
+        <div class="bg-white rounded-xl border dense-card overflow-hidden">
+          <div class="px-4 py-2.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-xs sm:text-sm font-bold text-slate-900">2. Log Mutasi Penerimaan &amp; Pemakaian BHP / Kontras</h3>
+              <p class="text-[11px] text-slate-400">Setiap transaksi otomatis memperbarui saldo stok pada Kartu Stok.</p>
+            </div>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <select id="logMutTypeFilter" onchange="RadMod2.renderMod5()" class="px-2 py-1 text-xs rounded-lg border border-slate-200 bg-slate-50">
+                <option value="ALL">Semua Transaksi</option>
+                <option value="MASUK">Penerimaan (Masuk)</option>
+                <option value="KELUAR">Pemakaian (Keluar)</option>
+              </select>
+              <input type="text" id="logMutSearch" oninput="RadMod2.renderMod5()" placeholder="Cari item / unit / petugas..." class="px-2.5 py-1 text-xs rounded-lg border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none w-44" />
+            </div>
+          </div>
+          <div class="overflow-x-auto custom-scroll max-h-96">
+            <table class="w-full text-left border-collapse dense-table">
+              <thead class="bg-slate-50 sticky top-0">
+                <tr class="text-slate-600 border-b border-slate-200">
+                  <th class="px-3 font-semibold whitespace-nowrap">Tanggal</th>
+                  <th class="px-2.5 font-semibold text-center">Jenis</th>
+                  <th class="px-3 font-semibold">Nama BHP / Kontras</th>
+                  <th class="px-2.5 font-semibold text-right">Jumlah</th>
+                  <th class="px-3 font-semibold">Unit / No. Dokumen</th>
+                  <th class="px-3 font-semibold">Petugas</th>
+                  <th class="px-3 font-semibold">Keterangan</th>
+                  <th class="px-2.5 font-semibold text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="tableLogMutasiBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- SUB-PANEL 5.3: LOG SUHU & PENYIMPANAN B3 -->
+      <section id="m5Panel-suhu" class="m5-panel hidden space-y-3">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+          <div class="lg:col-span-5 bg-white rounded-xl border dense-card p-3.5">
+            <h4 class="text-xs sm:text-sm font-bold text-slate-900">Grafik Pemantauan Suhu Penyimpanan (°C)</h4>
+            <p class="text-[11px] text-slate-400 mb-2">Rentang standar ruang penyimpanan kontras &amp; film: <b>15°C – 25°C</b> (RH 40–60%)</p>
+            <div class="relative h-56 w-full"><canvas id="chartLogSuhu"></canvas></div>
+          </div>
+          <div class="lg:col-span-7 bg-white rounded-xl border dense-card overflow-hidden">
+            <div class="px-4 py-2.5 border-b border-slate-100 flex items-center justify-between gap-2">
+              <div>
+                <h4 class="text-xs sm:text-sm font-bold text-slate-900">Log Harian Suhu, Kelembaban &amp; Inspeksi B3 (AP 6.5 / MFK 5)</h4>
+                <p class="text-[11px] text-slate-400">Bukti telusur akreditasi pengelolaan suhu ruang kontras, film, dan pelabelan B3</p>
+              </div>
+              <button type="button" onclick="RadMod2.openSuhuModal()" class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-teal-600 hover:bg-teal-700 text-white cursor-pointer">+ Catat</button>
+            </div>
+            <div class="overflow-x-auto custom-scroll max-h-64">
+              <table class="w-full text-left border-collapse dense-table">
+                <thead class="bg-slate-50 sticky top-0">
+                  <tr class="text-slate-600 border-b border-slate-200">
+                    <th class="px-3 font-semibold whitespace-nowrap">Tgl &amp; Jam</th>
+                    <th class="px-3 font-semibold">Lokasi</th>
+                    <th class="px-2.5 font-semibold text-right">Suhu</th>
+                    <th class="px-2.5 font-semibold text-right">RH</th>
+                    <th class="px-2.5 font-semibold text-center">Status</th>
+                    <th class="px-3 font-semibold">Petugas</th>
+                    <th class="px-2.5 font-semibold text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="tableLogSuhuBody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ======================================================================
+         MODUL 6: INVENTARIS, MAINTENANCE (PM) & DOWNTIME ALAT RADIOLOGI
+         ====================================================================== -->
+    <div id="m2Mod6Container" class="hidden space-y-3">
+      <!-- 4 KPI Inventaris & Alat -->
+      <section class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <div class="bg-white rounded-xl border dense-card px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <div><span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total Alat Radiologi</span><p id="invKpiActiveSub" class="text-[10px] text-slate-400">0 berfungsi baik</p></div>
+          <span id="invKpiTotal" class="text-xl font-extrabold text-teal-700 tabular-nums">0</span>
+        </div>
+        <div class="bg-white rounded-xl border border-rose-200/80 dense-card px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <div><span class="text-[10px] font-bold uppercase tracking-wider text-rose-700">Downtime / Perbaikan</span><p id="invKpiDtHours" class="text-[10px] text-slate-400">0 jam total downtime</p></div>
+          <span id="invKpiDownCnt" class="text-xl font-extrabold text-rose-600 tabular-nums">0</span>
+        </div>
+        <div class="bg-white rounded-xl border border-teal-200/80 dense-card px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <div><span class="text-[10px] font-bold uppercase tracking-wider text-teal-700">Rata-rata Uptime (30 Hr)</span><p class="text-[10px] text-slate-400">target layanan ≥ 95%</p></div>
+          <span id="invKpiUptime" class="text-xl font-extrabold text-emerald-600 tabular-nums">100%</span>
+        </div>
+        <div class="bg-white rounded-xl border border-amber-200/80 dense-card px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <div><span class="text-[10px] font-bold uppercase tracking-wider text-amber-700">Jadwal PM Jatuh Tempo</span><p class="text-[10px] text-slate-400">≤ 30 hari / terlewat</p></div>
+          <span id="invKpiPmDue" class="text-xl font-extrabold text-amber-600 tabular-nums">0</span>
+        </div>
+      </section>
+
+      <!-- Sub-Tab Navigasi Modul 6 -->
+      <div class="bg-white rounded-xl border dense-card px-2 py-1.5 flex flex-wrap items-center justify-between gap-2">
+        <div class="inline-flex items-center gap-1 flex-wrap">
+          <button type="button" data-m6-tab="aset" onclick="RadMod2.switchM6Tab('aset')" class="m6-tab-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white shadow-sm transition cursor-pointer">1. Inventaris Alat (ASPAK)</button>
+          <button type="button" data-m6-tab="pm" onclick="RadMod2.switchM6Tab('pm')" class="m6-tab-btn px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:bg-slate-100 transition cursor-pointer">2. Preventive Maintenance (PM)</button>
+          <button type="button" data-m6-tab="downtime" onclick="RadMod2.switchM6Tab('downtime')" class="m6-tab-btn px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:bg-slate-100 transition cursor-pointer">3. Log Downtime &amp; Uptime</button>
+        </div>
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <button type="button" onclick="RadMod2.openAssetModal()" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm cursor-pointer">+ Tambah Alat</button>
+          <button type="button" onclick="RadMod2.openPmModal()" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-200 cursor-pointer">+ Catat PM</button>
+          <button type="button" onclick="RadMod2.openDowntimeModal()" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 cursor-pointer">+ Lapor Downtime</button>
+          <button type="button" onclick="RadMod2.resetInvDefault()" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-200 cursor-pointer">Reset Default</button>
+        </div>
+      </div>
+
+      <!-- SUB-PANEL 6.1: DAFTAR INVENTARIS ALAT -->
+      <section id="m6Panel-aset" class="m6-panel bg-white rounded-xl border dense-card overflow-hidden">
+        <div class="px-4 py-2.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-xs sm:text-sm font-bold text-slate-900">1. Daftar Inventaris Peralatan &amp; Pesawat Radiologi (MFK 8 / AP 6.4)</h3>
+            <p class="text-[11px] text-slate-400">Kode ASPAK/Inventaris, Merk/Tipe, No. Seri, Lokasi, Vendor, Kondisi &amp; Jadwal PM Berikutnya.</p>
+          </div>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <input type="text" id="invSearchInput" oninput="RadMod2.renderMod6()" placeholder="Cari alat / merk / seri..." class="px-2.5 py-1 text-xs rounded-lg border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none w-44" />
+            <select id="invCondFilter" onchange="RadMod2.renderMod6()" class="px-2 py-1 text-xs rounded-lg border border-slate-200 bg-slate-50">
+              <option value="ALL">Semua Kondisi</option>
+              <option value="Berfungsi Baik">Berfungsi Baik</option>
+              <option value="Dalam Perbaikan">Dalam Perbaikan</option>
+              <option value="Downtime / Rusak">Downtime / Rusak</option>
+              <option value="Standby">Standby</option>
+            </select>
+          </div>
+        </div>
+        <div class="overflow-x-auto custom-scroll">
+          <table class="w-full text-left border-collapse dense-table">
+            <thead class="bg-slate-50">
+              <tr class="text-slate-600 border-b border-slate-200">
+                <th class="px-3 font-semibold whitespace-nowrap">Kode Aset</th>
+                <th class="px-3 font-semibold">Nama Alat &amp; Merk / Tipe</th>
+                <th class="px-2.5 font-semibold whitespace-nowrap">Modalitas</th>
+                <th class="px-2.5 font-semibold whitespace-nowrap">No. Seri / Thn</th>
+                <th class="px-2.5 font-semibold">Lokasi &amp; Vendor</th>
+                <th class="px-2.5 font-semibold whitespace-nowrap">Jadwal PM</th>
+                <th class="px-2.5 font-semibold text-center">Kondisi</th>
+                <th class="px-3 font-semibold text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="tableInvAsetBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- SUB-PANEL 6.2: PREVENTIVE MAINTENANCE (PM) -->
+      <section id="m6Panel-pm" class="m6-panel hidden bg-white rounded-xl border dense-card overflow-hidden">
+        <div class="px-4 py-2.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-xs sm:text-sm font-bold text-slate-900">2. Riwayat &amp; Jadwal Preventive Maintenance (PM) / Inspeksi Berkala</h3>
+            <p class="text-[11px] text-slate-400">Catatan pemeliharaan berkala oleh IPSRS atau teknisi vendor beserta jadwal PM berikutnya.</p>
+          </div>
+          <select id="invPmFilter" onchange="RadMod2.renderMod6()" class="px-2.5 py-1 text-xs rounded-lg border border-slate-200 bg-slate-50">
+            <option value="ALL">Semua Hasil</option>
+            <option value="Laik Pakai">Laik Pakai</option>
+            <option value="Perlu Tindak Lanjut">Perlu Tindak Lanjut</option>
+            <option value="Rekomendasi Ganti Part">Rekomendasi Ganti Part</option>
+          </select>
+        </div>
+        <div class="overflow-x-auto custom-scroll">
+          <table class="w-full text-left border-collapse dense-table">
+            <thead class="bg-slate-50">
+              <tr class="text-slate-600 border-b border-slate-200">
+                <th class="px-3 font-semibold whitespace-nowrap">Tgl PM</th>
+                <th class="px-3 font-semibold">Nama Alat</th>
+                <th class="px-2.5 font-semibold">Jenis PM</th>
+                <th class="px-3 font-semibold">Pelaksana (IPSRS / Vendor)</th>
+                <th class="px-2.5 font-semibold whitespace-nowrap">PM Berikutnya</th>
+                <th class="px-2.5 font-semibold text-center">Hasil</th>
+                <th class="px-3 font-semibold">Catatan Teknis</th>
+                <th class="px-2.5 font-semibold text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="tableInvPmBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- SUB-PANEL 6.3: LOG DOWNTIME & GRAFIK UPTIME -->
+      <section id="m6Panel-downtime" class="m6-panel hidden space-y-3">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+          <div class="lg:col-span-5 bg-white rounded-xl border dense-card p-3.5">
+            <h4 class="text-xs sm:text-sm font-bold text-slate-900">Persentase Uptime per Alat (Periode 30 Hari / 720 Jam)</h4>
+            <p class="text-[11px] text-slate-400 mb-2">Dihitung otomatis dari akumulasi durasi downtime tercatat</p>
+            <div class="relative h-56 w-full"><canvas id="chartInvUptime"></canvas></div>
+          </div>
+          <div class="lg:col-span-7 bg-white rounded-xl border dense-card overflow-hidden">
+            <div class="px-4 py-2.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h4 class="text-xs sm:text-sm font-bold text-slate-900">Log Kerusakan, Downtime &amp; Perbaikan Alat</h4>
+                <p class="text-[11px] text-slate-400">Klik badge Status untuk memperbarui progres perbaikan (Proses IPSRS → Tunggu Part → Selesai)</p>
+              </div>
+              <select id="invDtStatFilter" onchange="RadMod2.renderMod6()" class="px-2 py-1 text-xs rounded-lg border border-slate-200 bg-slate-50">
+                <option value="ALL">Semua Status</option>
+                <option value="Proses IPSRS">Proses IPSRS</option>
+                <option value="Tunggu Sparepart">Tunggu Sparepart</option>
+                <option value="Selesai">Selesai</option>
+              </select>
+            </div>
+            <div class="overflow-x-auto custom-scroll max-h-72">
+              <table class="w-full text-left border-collapse dense-table">
+                <thead class="bg-slate-50 sticky top-0">
+                  <tr class="text-slate-600 border-b border-slate-200">
+                    <th class="px-3 font-semibold whitespace-nowrap">Waktu Mulai</th>
+                    <th class="px-3 font-semibold">Nama Alat &amp; Gangguan</th>
+                    <th class="px-2.5 font-semibold text-right whitespace-nowrap">Durasi</th>
+                    <th class="px-3 font-semibold">Teknisi &amp; Tindakan</th>
+                    <th class="px-2.5 font-semibold text-center">Status</th>
+                    <th class="px-2.5 font-semibold text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="tableInvDtBody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ======================================================================
+         PANEL BRIDGE M1 (STATUS SINKRONISASI DATA BERSAMA)
+         ====================================================================== -->
+    <div id="m2HomeContainer" class="hidden space-y-3">
+      <section class="rounded-xl bg-gradient-to-r from-indigo-50/90 via-teal-50/50 to-white border border-indigo-200/80 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div>
+          <h2 class="text-sm font-bold text-slate-900">Bridge Data Bersama — Modular 1 ↔ Modular 2</h2>
+          <p class="text-xs text-slate-600 mt-0.5">Master Staf (termasuk IPSRS &amp; Radiografer), Penandatangan PDF, dan Ringkasan SIMRS ditarik otomatis dari Modular 1.</p>
+        </div>
+        <button type="button" onclick="RadMod2.refreshBridge(true)" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition shrink-0 cursor-pointer">↺ Muat Ulang Data Modular 1</button>
+      </section>
+
+      <section class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <div class="bg-white rounded-xl border dense-card px-3.5 py-2.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Master Staf (dari M1)</span>
+          <div class="mt-1 flex items-baseline gap-1.5 tabular-nums"><span id="m2KpiStaff" class="text-xl font-extrabold text-teal-700">0</span><span class="text-[11px] text-slate-500">pegawai aktif</span></div>
+          <p id="m2KpiStaffSub" class="text-[10px] text-slate-400 mt-0.5">Sumber: belum tersinkron</p>
+        </div>
+        <div class="bg-white rounded-xl border dense-card px-3.5 py-2.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Pemeriksaan SIMRS (M1)</span>
+          <div class="mt-1 flex items-baseline gap-1.5 tabular-nums"><span id="m2KpiExams" class="text-xl font-extrabold text-indigo-700">0</span><span class="text-[11px] text-slate-500">tindakan</span></div>
+          <p id="m2KpiPeriod" class="text-[10px] text-slate-400 mt-0.5">Periode: -</p>
+        </div>
+        <div class="bg-white rounded-xl border dense-card px-3.5 py-2.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total Billing SIMRS (M1)</span>
+          <div class="mt-1 tabular-nums"><span id="m2KpiBilling" class="text-lg font-extrabold text-emerald-700 whitespace-nowrap">Rp 0</span></div>
+          <p id="m2KpiJasa" class="text-[10px] text-slate-400 mt-0.5">Jasa PL3: Rp 0</p>
+        </div>
+        <div class="bg-white rounded-xl border dense-card px-3.5 py-2.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Penandatangan PDF</span>
+          <div id="m2KpiKepala" class="text-xs font-bold text-slate-900 mt-1 truncate">-</div>
+          <p id="m2KpiKaru" class="text-[10.5px] text-slate-500 mt-0.5 truncate">Karu: -</p>
+        </div>
+      </section>
+
+      <div class="bg-white rounded-xl border dense-card overflow-hidden">
+        <div class="px-4 py-2.5 border-b border-slate-100 flex items-center justify-between gap-2">
+          <h3 class="text-xs sm:text-sm font-bold text-slate-900">Daftar Staf Tersinkron (Digunakan untuk Dropdown Petugas &amp; IPSRS di Modul 5 &amp; 6)</h3>
+          <span id="m2SyncTime" class="text-[10.5px] text-slate-400">-</span>
+        </div>
+        <div class="overflow-x-auto custom-scroll max-h-72">
+          <table class="w-full text-left border-collapse dense-table">
+            <thead class="bg-slate-50 sticky top-0"><tr class="text-slate-600 border-b border-slate-200"><th class="px-3 font-semibold w-8">No</th><th class="px-3 font-semibold">Nama Pegawai</th><th class="px-3 font-semibold">Profesi</th><th class="px-3 font-semibold">NIP</th><th class="px-3 font-semibold">Status</th></tr></thead>
+            <tbody id="m2StaffPreviewBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-slate-200/80 bg-white py-2.5 mt-4 no-print">
+    <div class="max-w-[1560px] mx-auto px-3 sm:px-5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+      <span>RadRekap Modular 2 (Modul 5: Logistik BHP &amp; Kontras • Modul 6: Inventaris &amp; Maintenance Alat)</span>
+      <div class="flex items-center gap-3">
+        <button type="button" onclick="RadMod2.openModular0()" class="text-slate-700 hover:underline font-medium cursor-pointer">Beranda (M0)</button>
+        <button type="button" onclick="RadMod2.openModular1()" class="text-teal-700 hover:underline font-medium cursor-pointer">Modular 1 (Modul 1–4)</button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ==================== MODAL: ITEM BHP & KONTRAS (MODUL 5) ==================== -->
+  <div id="itemModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-lg w-full overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+        <h3 id="itemModalTitle" class="text-sm sm:text-base font-bold text-slate-900">Tambah Item BHP / Media Kontras</h3>
+        <button type="button" onclick="RadMod2.closeModal('itemModal')" class="p-1 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>
+      </div>
+      <form onsubmit="event.preventDefault(); RadMod2.saveItem();" class="p-5 space-y-3 text-xs">
+        <input type="hidden" id="itmId" value="" />
+        <div class="grid grid-cols-3 gap-2.5">
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Kode Item <span class="text-rose-500">*</span></label>
+            <input type="text" id="itmKode" required placeholder="KTR-01" class="w-full px-2.5 py-2 font-mono rounded-xl border border-slate-200" />
+          </div>
+          <div class="col-span-2">
+            <label class="block font-semibold text-slate-600 mb-1">Nama BHP / Media Kontras <span class="text-rose-500">*</span></label>
+            <input type="text" id="itmNama" required placeholder="Contoh: Iohexol 350 mgI/mL (50 mL)" class="w-full px-2.5 py-2 rounded-xl border border-slate-200" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Kategori</label>
+            <select id="itmCat" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50">
+              <option value="Media Kontras IV">Media Kontras IV</option>
+              <option value="Film & Kertas Thermal">Film &amp; Kertas Thermal</option>
+              <option value="Spuit & Infus Set">Spuit &amp; Infus Set</option>
+              <option value="BHP USG">BHP USG</option>
+              <option value="BHP Proteksi & Desinfektan">BHP Proteksi &amp; Desinfektan</option>
+              <option value="Lainnya">Lainnya</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Satuan</label>
+            <input type="text" id="itmSatuan" required placeholder="Vial / Box / Roll / Pcs" class="w-full px-2.5 py-2 rounded-xl border border-slate-200" />
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-2.5">
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Stok Saat Ini</label>
+            <input type="number" id="itmStok" min="0" step="1" required class="w-full px-2.5 py-2 font-bold rounded-xl border border-slate-200" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Batas Min Stok</label>
+            <input type="number" id="itmMin" min="0" step="1" required class="w-full px-2.5 py-2 rounded-xl border border-slate-200" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Harga Satuan (Rp)</label>
+            <input type="number" id="itmHarga" min="0" step="500" class="w-full px-2.5 py-2 rounded-xl border border-slate-200" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">No. Batch / Lot</label>
+            <input type="text" id="itmBatch" placeholder="LOT-2026A" class="w-full px-2.5 py-2 font-mono rounded-xl border border-slate-200" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Tanggal Kedaluwarsa (ED)</label>
+            <input type="date" id="itmExp" class="w-full px-2.5 py-2 rounded-xl border border-slate-200" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5 items-end">
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Lokasi Penyimpanan</label>
+            <input type="text" id="itmLokasi" placeholder="Lemari Kontras CT / Gudang Rad" class="w-full px-2.5 py-2 rounded-xl border border-slate-200" />
+          </div>
+          <label class="inline-flex items-center gap-2 py-2 px-3 rounded-xl bg-amber-50 border border-amber-200 cursor-pointer select-none">
+            <input type="checkbox" id="itmB3" class="rounded border-amber-300 text-amber-600" />
+            <span class="font-semibold text-amber-900">Tandai Bahan B3 (MFK 5)</span>
+          </label>
+        </div>
+        <div class="pt-2 flex justify-end gap-2 border-t border-slate-100">
+          <button type="button" onclick="RadMod2.closeModal('itemModal')" class="px-3.5 py-1.5 font-medium rounded-xl border border-slate-200 bg-white text-slate-700 cursor-pointer">Batal</button>
+          <button type="submit" class="px-4 py-1.5 font-semibold rounded-xl bg-teal-600 hover:bg-teal-700 text-white shadow-sm cursor-pointer">Simpan Item</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: MUTASI STOK MASUK / KELUAR (MODUL 5) ==================== -->
+  <div id="mutasiModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="text-sm sm:text-base font-bold text-slate-900">Catat Mutasi Stok BHP / Kontras</h3>
+        <button type="button" onclick="RadMod2.closeModal('mutasiModal')" class="p-1 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>
+      </div>
+      <form onsubmit="event.preventDefault(); RadMod2.saveMutasi();" class="p-5 space-y-3 text-xs">
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Tanggal</label>
+            <input type="date" id="mutTgl" required class="w-full px-2.5 py-2 rounded-xl border border-slate-200" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Jenis Transaksi</label>
+            <select id="mutJenis" class="w-full px-2.5 py-2 font-bold rounded-xl border border-slate-200 bg-slate-50">
+              <option value="KELUAR">KELUAR (Pemakaian)</option>
+              <option value="MASUK">MASUK (Penerimaan)</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-600 mb-1">Pilih Item BHP / Kontras</label>
+          <select id="mutItem" required class="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50"></select>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Jumlah</label>
+            <input type="number" id="mutQty" min="1" step="1" value="1" required class="w-full px-2.5 py-2 font-bold rounded-xl border border-slate-200" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Unit / No. SBBK</label>
+            <input type="text" id="mutRef" placeholder="Ruang CT / Farmasi" class="w-full px-2.5 py-2 rounded-xl border border-slate-200" />
+          </div>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-600 mb-1">Petugas Pelaksana</label>
+          <select id="mutPetugas" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50"></select>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-600 mb-1">Keterangan</label>
+          <input type="text" id="mutKet" placeholder="Contoh: Pemakaian CT Abdomen Kontras / Droping gudang" class="w-full px-2.5 py-2 rounded-xl border border-slate-200" />
+        </div>
+        <div class="pt-2 flex justify-end gap-2 border-t border-slate-100">
+          <button type="button" onclick="RadMod2.closeModal('mutasiModal')" class="px-3.5 py-1.5 font-medium rounded-xl border border-slate-200 bg-white text-slate-700 cursor-pointer">Batal</button>
+          <button type="submit" class="px-4 py-1.5 font-semibold rounded-xl bg-teal-600 hover:bg-teal-700 text-white shadow-sm cursor-pointer">Simpan Mutasi</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: LOG SUHU PENYIMPANAN (MODUL 5) ==================== -->
+  <div id="suhuModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="text-sm sm:text-base font-bold text-slate-900">Catat Suhu &amp; Kelembaban Penyimpanan</h3>
+        <button type="button" onclick="RadMod2.closeModal('suhuModal')" class="p-1 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>
+      </div>
+      <form onsubmit="event.preventDefault(); RadMod2.saveSuhu();" class="p-5 space-y-3 text-xs">
+        <div class="grid grid-cols-2 gap-2.5">
+          <div><label class="block font-semibold text-slate-600 mb-1">Tanggal</label><input type="date" id="shTgl" required class="w-full px-2.5 py-2 rounded-xl border border-slate-200" /></div>
+          <div><label class="block font-semibold text-slate-600 mb-1">Jam</label><input type="time" id="shJam" value="08:00" required class="w-full px-2.5 py-2 rounded-xl border border-slate-200" /></div>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-600 mb-1">Lokasi Penyimpanan</label>
+          <select id="shLokasi" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50">
+            <option value="Lemari Media Kontras (Ruang CT)">Lemari Media Kontras (Ruang CT)</option>
+            <option value="Gudang Film & BHP Radiologi">Gudang Film &amp; BHP Radiologi</option>
+            <option value="Ruang Server & Dry Printer">Ruang Server &amp; Dry Printer</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div><label class="block font-semibold text-slate-600 mb-1">Suhu (°C)</label><input type="number" id="shTemp" step="0.1" value="21.5" required class="w-full px-2.5 py-2 font-bold rounded-xl border border-slate-200" /></div>
+          <div><label class="block font-semibold text-slate-600 mb-1">Kelembaban (% RH)</label><input type="number" id="shRh" step="1" value="52" required class="w-full px-2.5 py-2 font-bold rounded-xl border border-slate-200" /></div>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-600 mb-1">Petugas Pencatat</label>
+          <select id="shPetugas" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50"></select>
+        </div>
+        <div class="pt-2 flex justify-end gap-2 border-t border-slate-100">
+          <button type="button" onclick="RadMod2.closeModal('suhuModal')" class="px-3.5 py-1.5 font-medium rounded-xl border border-slate-200 bg-white text-slate-700 cursor-pointer">Batal</button>
+          <button type="submit" class="px-4 py-1.5 font-semibold rounded-xl bg-teal-600 hover:bg-teal-700 text-white shadow-sm cursor-pointer">Simpan Log Suhu</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: INVENTARIS ALAT (MODUL 6) ==================== -->
+  <div id="assetModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-lg w-full overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+        <h3 id="assetModalTitle" class="text-sm sm:text-base font-bold text-slate-900">Tambah Inventaris Alat Radiologi</h3>
+        <button type="button" onclick="RadMod2.closeModal('assetModal')" class="p-1 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>
+      </div>
+      <form onsubmit="event.preventDefault(); RadMod2.saveAsset();" class="p-5 space-y-3 text-xs">
+        <input type="hidden" id="astId" value="" />
+        <div class="grid grid-cols-3 gap-2.5">
+          <div><label class="block font-semibold text-slate-600 mb-1">Kode ASPAK/Aset <span class="text-rose-500">*</span></label><input type="text" id="astKode" required placeholder="RAD-CT-01" class="w-full px-2.5 py-2 font-mono rounded-xl border border-slate-200" /></div>
+          <div class="col-span-2"><label class="block font-semibold text-slate-600 mb-1">Nama Alat / Pesawat <span class="text-rose-500">*</span></label><input type="text" id="astNama" required placeholder="Contoh: MSCT 64-Slice" class="w-full px-2.5 py-2 rounded-xl border border-slate-200" /></div>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Modalitas / Kategori</label>
+            <select id="astMod" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50">
+              <option value="Konvensional (X-Ray)">Konvensional (X-Ray)</option>
+              <option value="CT-Scan (MSCT)">CT-Scan (MSCT)</option>
+              <option value="USG">USG</option>
+              <option value="Mobile X-Ray">Mobile X-Ray</option>
+              <option value="Dental / Panoramic">Dental / Panoramic</option>
+              <option value="CR/DR & Printer">CR/DR &amp; Printer</option>
+              <option value="Injector Kontras">Injector Kontras</option>
+              <option value="Penunjang / UPS">Penunjang / UPS</option>
+            </select>
+          </div>
+          <div><label class="block font-semibold text-slate-600 mb-1">Merk &amp; Tipe</label><input type="text" id="astMerk" placeholder="Siemens Somatom / GE Logiq" class="w-full px-2.5 py-2 rounded-xl border border-slate-200" /></div>
+        </div>
+        <div class="grid grid-cols-3 gap-2.5">
+          <div class="col-span-2"><label class="block font-semibold text-slate-600 mb-1">Nomor Seri (S/N)</label><input type="text" id="astSn" placeholder="SN-2023-88412" class="w-full px-2.5 py-2 font-mono rounded-xl border border-slate-200" /></div>
+          <div><label class="block font-semibold text-slate-600 mb-1">Tahun</label><input type="number" id="astTahun" min="2000" max="2035" value="2023" class="w-full px-2.5 py-2 rounded-xl border border-slate-200" /></div>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div><label class="block font-semibold text-slate-600 mb-1">Lokasi Ruangan</label><input type="text" id="astLokasi" placeholder="Ruang CT-Scan / X-Ray 1" class="w-full px-2.5 py-2 rounded-xl border border-slate-200" /></div>
+          <div><label class="block font-semibold text-slate-600 mb-1">Vendor / Teknisi</label><input type="text" id="astVendor" placeholder="PT Siemens / IPSRS" class="w-full px-2.5 py-2 rounded-xl border border-slate-200" /></div>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Kondisi Saat Ini</label>
+            <select id="astKondisi" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50">
+              <option value="Berfungsi Baik">Berfungsi Baik</option>
+              <option value="Dalam Perbaikan">Dalam Perbaikan</option>
+              <option value="Downtime / Rusak">Downtime / Rusak</option>
+              <option value="Standby">Standby</option>
+            </select>
+          </div>
+          <div><label class="block font-semibold text-slate-600 mb-1">Jadwal PM Berikutnya</label><input type="date" id="astNextPm" class="w-full px-2.5 py-2 rounded-xl border border-slate-200" /></div>
+        </div>
+        <div class="pt-2 flex justify-end gap-2 border-t border-slate-100">
+          <button type="button" onclick="RadMod2.closeModal('assetModal')" class="px-3.5 py-1.5 font-medium rounded-xl border border-slate-200 bg-white text-slate-700 cursor-pointer">Batal</button>
+          <button type="submit" class="px-4 py-1.5 font-semibold rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm cursor-pointer">Simpan Alat</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: CATAT PREVENTIVE MAINTENANCE (MODUL 6) ==================== -->
+  <div id="pmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-lg w-full overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="text-sm sm:text-base font-bold text-slate-900">Catat Preventive Maintenance (PM) / Inspeksi</h3>
+        <button type="button" onclick="RadMod2.closeModal('pmModal')" class="p-1 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>
+      </div>
+      <form onsubmit="event.preventDefault(); RadMod2.savePm();" class="p-5 space-y-3 text-xs">
+        <div class="grid grid-cols-2 gap-2.5">
+          <div><label class="block font-semibold text-slate-600 mb-1">Tanggal PM</label><input type="date" id="pmTgl" required class="w-full px-2.5 py-2 rounded-xl border border-slate-200" /></div>
+          <div><label class="block font-semibold text-slate-600 mb-1">Jadwal PM Berikutnya</label><input type="date" id="pmNext" required class="w-full px-2.5 py-2 rounded-xl border border-slate-200" /></div>
+        </div>
+        <div><label class="block font-semibold text-slate-600 mb-1">Pilih Alat Radiologi</label><select id="pmAsset" required class="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50"></select></div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Jenis Pemeliharaan</label>
+            <select id="pmJenis" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50">
+              <option value="PM Triwulanan">PM Triwulanan</option>
+              <option value="PM Semesteran">PM Semesteran</option>
+              <option value="Kalibrasi / Uji Kesesuaian">Kalibrasi / Uji Kesesuaian</option>
+              <option value="Inspeksi Harian / Mingguan">Inspeksi Harian / Mingguan</option>
+            </select>
+          </div>
+          <div><label class="block font-semibold text-slate-600 mb-1">Pelaksana (IPSRS / Vendor)</label><input type="text" id="pmTeknisi" required placeholder="Justang (IPSRS) / Vendor" class="w-full px-2.5 py-2 rounded-xl border border-slate-200" /></div>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-600 mb-1">Hasil Evaluasi</label>
+          <select id="pmHasil" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50">
+            <option value="Laik Pakai">Laik Pakai</option>
+            <option value="Perlu Tindak Lanjut">Perlu Tindak Lanjut</option>
+            <option value="Rekomendasi Ganti Part">Rekomendasi Ganti Part</option>
+          </select>
+        </div>
+        <div><label class="block font-semibold text-slate-600 mb-1">Catatan Teknis</label><input type="text" id="pmNote" placeholder="Pembersihan filter, uji kV/mAs, kalibrasi air calibration..." class="w-full px-2.5 py-2 rounded-xl border border-slate-200" /></div>
+        <div class="pt-2 flex justify-end gap-2 border-t border-slate-100">
+          <button type="button" onclick="RadMod2.closeModal('pmModal')" class="px-3.5 py-1.5 font-medium rounded-xl border border-slate-200 bg-white text-slate-700 cursor-pointer">Batal</button>
+          <button type="submit" class="px-4 py-1.5 font-semibold rounded-xl bg-teal-600 hover:bg-teal-700 text-white shadow-sm cursor-pointer">Simpan Catatan PM</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: LAPOR DOWNTIME / PERBAIKAN (MODUL 6) ==================== -->
+  <div id="dtModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-lg w-full overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+        <h3 id="dtModalTitle" class="text-sm sm:text-base font-bold text-slate-900">Lapor Kerusakan / Downtime Alat</h3>
+        <button type="button" onclick="RadMod2.closeModal('dtModal')" class="p-1 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>
+      </div>
+      <form onsubmit="event.preventDefault(); RadMod2.saveDowntime();" class="p-5 space-y-3 text-xs">
+        <input type="hidden" id="dtId" value="" />
+        <div><label class="block font-semibold text-slate-600 mb-1">Alat yang Mengalami Gangguan</label><select id="dtAsset" required class="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50"></select></div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div><label class="block font-semibold text-slate-600 mb-1">Waktu Mulai Gangguan</label><input type="datetime-local" id="dtMulai" required class="w-full px-2.5 py-2 rounded-xl border border-slate-200" /></div>
+          <div><label class="block font-semibold text-slate-600 mb-1">Waktu Selesai (Kosongkan jika masih rusak)</label><input type="datetime-local" id="dtSelesai" class="w-full px-2.5 py-2 rounded-xl border border-slate-200" /></div>
+        </div>
+        <div><label class="block font-semibold text-slate-600 mb-1">Keluhan / Jenis Gangguan <span class="text-rose-500">*</span></label><input type="text" id="dtMasalah" required placeholder="Contoh: Error detektor DR tidak terbaca / Tube overheat" class="w-full px-2.5 py-2 rounded-xl border border-slate-200" /></div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div><label class="block font-semibold text-slate-600 mb-1">Teknisi / IPSRS / Vendor</label><input type="text" id="dtTeknisi" placeholder="Justang (IPSRS) / Vendor" class="w-full px-2.5 py-2 rounded-xl border border-slate-200" /></div>
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Status Perbaikan</label>
+            <select id="dtStatus" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50">
+              <option value="Proses IPSRS">Proses IPSRS</option>
+              <option value="Tunggu Sparepart">Tunggu Sparepart</option>
+              <option value="Selesai">Selesai</option>
+            </select>
+          </div>
+        </div>
+        <div><label class="block font-semibold text-slate-600 mb-1">Tindakan Perbaikan &amp; Pengalihan Layanan</label><input type="text" id="dtTindakan" placeholder="Reset power supply / pasien dialihkan ke Mobile X-Ray" class="w-full px-2.5 py-2 rounded-xl border border-slate-200" /></div>
+        <div class="pt-2 flex justify-end gap-2 border-t border-slate-100">
+          <button type="button" onclick="RadMod2.closeModal('dtModal')" class="px-3.5 py-1.5 font-medium rounded-xl border border-slate-200 bg-white text-slate-700 cursor-pointer">Batal</button>
+          <button type="submit" class="px-4 py-1.5 font-semibold rounded-xl bg-rose-600 hover:bg-rose-700 text-white shadow-sm cursor-pointer">Simpan Log Downtime</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL BRIDGE MODULAR 2 ==================== -->
+  <div id="m2BridgeModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-lg w-full overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-gradient-to-r from-indigo-50/70 to-teal-50/70">
+        <div>
+          <h3 class="text-sm sm:text-base font-bold text-slate-900">Pengaturan Bridge (Modular 2 ↔ Modular 1)</h3>
+          <p class="text-[11px] text-slate-500">Kelola tautan ke file Modular 1 &amp; import manual Snapshot JSON jika beda browser</p>
+        </div>
+        <button type="button" onclick="RadMod2.closeBridge()" class="p-1.5 rounded-lg hover:bg-white/80 text-slate-500 cursor-pointer"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>
+      </div>
+      <div class="p-5 space-y-3.5 text-xs">
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-600 mb-1">Nama File / URL Modular 1</label>
+          <div class="flex gap-2">
+            <input type="text" id="m2Mod1Url" value="RadRekap_Modular_1.html" class="flex-1 px-3 py-1.5 font-mono text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+            <button type="button" onclick="RadMod2.saveBridgeConfig()" class="px-3 py-1.5 font-semibold rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer shrink-0">Simpan</button>
+          </div>
+        </div>
+        <div class="pt-2 border-t border-slate-100 space-y-2">
+          <div class="text-[11px] font-bold text-slate-700">Import Snapshot JSON dari Modular 1</div>
+          <label class="block w-full px-3 py-2.5 font-semibold rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 border border-dashed border-teal-300 text-center transition cursor-pointer">
+            Pilih File Snapshot JSON (.json) dari Modular 1
+            <input type="file" accept=".json,application/json" onchange="RadMod2.importBridgeJson(event)" class="hidden" />
+          </label>
+        </div>
+      </div>
+      <div class="px-5 py-3 border-t border-slate-100 bg-slate-50 flex justify-end gap-2">
+        <button type="button" onclick="RadMod2.closeBridge()" class="px-3.5 py-1.5 text-xs font-medium rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 cursor-pointer">Tutup</button>
+        <button type="button" onclick="RadMod2.openModular1()" class="px-4 py-1.5 text-xs font-semibold rounded-xl bg-teal-600 hover:bg-teal-700 text-white shadow-sm cursor-pointer">← Buka Modular 1</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL KONFIRMASI AMAN ==================== -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-sm w-full overflow-hidden">
+      <div class="p-5 space-y-2">
+        <h3 id="confirmTitle" class="text-base font-bold text-slate-900">Konfirmasi</h3>
+        <p id="confirmDesc" class="text-xs sm:text-sm text-slate-600">-</p>
+      </div>
+      <div class="px-5 py-3.5 border-t border-slate-100 bg-slate-50 flex justify-end gap-2">
+        <button type="button" onclick="RadMod2.closeConfirm()" class="px-3.5 py-2 text-xs font-medium rounded-xl border border-slate-200 bg-white text-slate-700 cursor-pointer">Batal</button>
+        <button type="button" onclick="RadMod2.execConfirm()" class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-rose-600 hover:bg-rose-700 text-white shadow-sm cursor-pointer">Ya, Lanjutkan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm no-print"></div>
+
+  <script>
+  (() => {
+    'use strict';
+
+    const KEYS = Object.freeze({
+      BRIDGE_SHARED: 'radrekap_shared_bridge_v1',
+      BRIDGE_CFG_M2: 'radrekap_modular2_bridge_cfg_v1',
+      M1_STAFF: 'radrekap_staff_master_v1',
+      M1_SIGNERS: 'radrekap_signers_v1',
+      M1_HOLIDAY: 'radrekap_holidays_v1',
+      LOG_ITEMS: 'radrekap_m5_log_items_v1',
+      LOG_MUTASI: 'radrekap_m5_log_mutasi_v1',
+      LOG_SUHU: 'radrekap_m5_log_suhu_v1',
+      INV_ASSETS: 'radrekap_m6_inv_assets_v1',
+      INV_PM: 'radrekap_m6_inv_pm_v1',
+      INV_DT: 'radrekap_m6_inv_dt_v1'
+    });
+
+    const DEFAULT_ITEMS = [
+      { id: 'itm_1', kode: 'KTR-01', nama: 'Iohexol 350 mgI/mL (50 mL)', cat: 'Media Kontras IV', satuan: 'Vial', stok: 24, min: 15, harga: 245000, batch: 'IOH-2604A', exp: '2027-08-30', lokasi: 'Lemari Kontras CT', b3: true },
+      { id: 'itm_2', kode: 'KTR-02', nama: 'Iopamidol 370 mgI/mL (100 mL)', cat: 'Media Kontras IV', satuan: 'Botol', stok: 8, min: 10, harga: 420000, batch: 'IOP-2511B', exp: '2027-02-15', lokasi: 'Lemari Kontras CT', b3: true },
+      { id: 'itm_3', kode: 'FLM-01', nama: 'Dry Laser Film 14 x 17 inch (100 lbr)', cat: 'Film & Kertas Thermal', satuan: 'Box', stok: 12, min: 5, harga: 1650000, batch: 'DRY-1417C', exp: '2028-01-20', lokasi: 'Gudang Film Rad', b3: false },
+      { id: 'itm_4', kode: 'THM-01', nama: 'Thermal Paper USG Sony UPP-110S', cat: 'Film & Kertas Thermal', satuan: 'Roll', stok: 4, min: 6, harga: 185000, batch: 'SNY-2601', exp: '2028-06-01', lokasi: 'Ruang USG', b3: false },
+      { id: 'itm_5', kode: 'USG-01', nama: 'Ultrasound Gel 5 Liter (Galon)', cat: 'BHP USG', satuan: 'Galon', stok: 5, min: 2, harga: 160000, batch: 'GEL-2603', exp: '2027-09-10', lokasi: 'Ruang USG', b3: false },
+      { id: 'itm_6', kode: 'INJ-01', nama: 'Syringe Power Injector CT 200 mL + Tubing', cat: 'Spuit & Infus Set', satuan: 'Set', stok: 14, min: 10, harga: 195000, batch: 'INJ-8821', exp: '2027-01-28', lokasi: 'Ruang CT-Scan', b3: false },
+      { id: 'itm_7', kode: 'BHP-01', nama: 'Desinfektan Probe USG (Non-Alkohol)', cat: 'BHP Proteksi & Desinfektan', satuan: 'Botol', stok: 3, min: 3, harga: 135000, batch: 'DSF-2509', exp: '2026-12-10', lokasi: 'Ruang USG', b3: true }
+    ];
+
+    const DEFAULT_MUTASI = [
+      { id: 'mut_1', tgl: '2026-12-02', jenis: 'MASUK', itemId: 'itm_1', itemNama: 'Iohexol 350 mgI/mL (50 mL)', qty: 20, satuan: 'Vial', ref: 'SBBK-FARM-1202', petugas: 'Sri Asnani, Amd.Rad', ket: 'Penerimaan rutin dari Gudang Farmasi' },
+      { id: 'mut_2', tgl: '2026-12-08', jenis: 'KELUAR', itemId: 'itm_2', itemNama: 'Iopamidol 370 mgI/mL (100 mL)', qty: 3, satuan: 'Botol', ref: 'Ruang CT-Scan', petugas: 'Winarsih Astuti, Amd.Rad', ket: 'Pemakaian CT Abdomen & Thorax Kontras' },
+      { id: 'mut_3', tgl: '2026-12-14', jenis: 'KELUAR', itemId: 'itm_4', itemNama: 'Thermal Paper USG Sony UPP-110S', qty: 2, satuan: 'Roll', ref: 'Ruang USG', petugas: 'Risnawati, Amd.Rad', ket: 'Penggantian roll USG rawat jalan' },
+      { id: 'mut_4', tgl: '2026-12-18', jenis: 'KELUAR', itemId: 'itm_6', itemNama: 'Syringe Power Injector CT 200 mL + Tubing', qty: 4, satuan: 'Set', ref: 'Ruang CT-Scan', petugas: 'Faisal Amd.Rad', ket: 'CT Kepala & Thorax Kontras' }
+    ];
+
+    const DEFAULT_SUHU = [
+      { id: 'sh_1', tgl: '2026-12-15', jam: '08:00', lokasi: 'Lemari Media Kontras (Ruang CT)', temp: 21.4, rh: 52, petugas: 'Sri Asnani, Amd.Rad' },
+      { id: 'sh_2', tgl: '2026-12-16', jam: '08:05', lokasi: 'Lemari Media Kontras (Ruang CT)', temp: 22.0, rh: 54, petugas: 'Winarsih Astuti, Amd.Rad' },
+      { id: 'sh_3', tgl: '2026-12-17', jam: '08:00', lokasi: 'Lemari Media Kontras (Ruang CT)', temp: 21.8, rh: 51, petugas: 'Aryani Fardys, Amd.Rad' },
+      { id: 'sh_4', tgl: '2026-12-18', jam: '08:10', lokasi: 'Lemari Media Kontras (Ruang CT)', temp: 23.2, rh: 56, petugas: 'Risnawati, Amd.Rad' },
+      { id: 'sh_5', tgl: '2026-12-19', jam: '08:00', lokasi: 'Lemari Media Kontras (Ruang CT)', temp: 21.6, rh: 50, petugas: 'Sri Asnani, Amd.Rad' },
+      { id: 'sh_6', tgl: '2026-12-20', jam: '08:05', lokasi: 'Lemari Media Kontras (Ruang CT)', temp: 22.4, rh: 53, petugas: 'Faisal Amd.Rad' }
+    ];
+
+    const DEFAULT_ASSETS = [
+      { id: 'ast_1', kode: 'RAD-XR-01', nama: 'Pesawat Sinar-X DR-1 (Konvensional)', mod: 'Konvensional (X-Ray)', merk: 'Fujifilm FDR Smart X', sn: 'FFX-2022-0411', tahun: 2022, lokasi: 'Ruang X-Ray 1', vendor: 'PT Fujifilm Indonesia', kondisi: 'Berfungsi Baik', nextPm: '2027-02-15' },
+      { id: 'ast_2', kode: 'RAD-CT-01', nama: 'MSCT 64-Slice', mod: 'CT-Scan (MSCT)', merk: 'Siemens Somatom go.Top', sn: 'SMS-2023-8820', tahun: 2023, lokasi: 'Ruang CT-Scan', vendor: 'PT Siemens Healthineers', kondisi: 'Berfungsi Baik', nextPm: '2027-01-10' },
+      { id: 'ast_3', kode: 'RAD-USG-01', nama: 'USG Doppler 4D Utama', mod: 'USG', merk: 'GE Voluson / Logiq P9', sn: 'GE-2021-3319', tahun: 2021, lokasi: 'Ruang USG', vendor: 'PT GE Healthcare', kondisi: 'Berfungsi Baik', nextPm: '2027-03-01' },
+      { id: 'ast_4', kode: 'RAD-MOB-01', nama: 'Mobile X-Ray IGD / Bedside', mod: 'Mobile X-Ray', merk: 'Mindray MobiEye 700', sn: 'MDR-2022-7741', tahun: 2022, lokasi: 'IGD / Ruang X-Ray', vendor: 'PT Mindray Medical', kondisi: 'Dalam Perbaikan', nextPm: '2026-12-28' },
+      { id: 'ast_5', kode: 'RAD-DNT-01', nama: 'Dental Panoramic Digital', mod: 'Dental / Panoramic', merk: 'Vatech PaX-i', sn: 'VTC-2020-1922', tahun: 2020, lokasi: 'Ruang Panoramic', vendor: 'PT Cobra Dental', kondisi: 'Berfungsi Baik', nextPm: '2027-04-12' },
+      { id: 'ast_6', kode: 'RAD-INJ-01', nama: 'Power Injector Dual Head CT', mod: 'Injector Kontras', merk: 'Bayer Medrad Stellant', sn: 'BYR-2023-5011', tahun: 2023, lokasi: 'Ruang CT-Scan', vendor: 'PT Bayer Indonesia', kondisi: 'Berfungsi Baik', nextPm: '2027-01-20' },
+      { id: 'ast_7', kode: 'RAD-PRT-01', nama: 'Dry Laser Film Printer', mod: 'CR/DR & Printer', merk: 'Fujifilm DryPix Plus', sn: 'DRY-2022-6612', tahun: 2022, lokasi: 'Ruang Operator', vendor: 'PT Fujifilm Indonesia', kondisi: 'Berfungsi Baik', nextPm: '2027-02-20' }
+    ];
+
+    const DEFAULT_PM = [
+      { id: 'pm_1', tgl: '2026-10-10', assetId: 'ast_2', assetNama: 'MSCT 64-Slice', jenis: 'PM Triwulanan', teknisi: 'Tim Vendor Siemens & Justang (IPSRS)', nextPm: '2027-01-10', hasil: 'Laik Pakai', note: 'Air calibration, cek cooling system & gantry OK.' },
+      { id: 'pm_2', tgl: '2026-11-15', assetId: 'ast_1', assetNama: 'Pesawat Sinar-X DR-1 (Konvensional)', jenis: 'PM Triwulanan', teknisi: 'Justang (IPSRS)', nextPm: '2027-02-15', hasil: 'Laik Pakai', note: 'Uji kolimasi, lampu indikator & kabel detektor normal.' },
+      { id: 'pm_3', tgl: '2026-11-20', assetId: 'ast_3', assetNama: 'USG Doppler 4D Utama', jenis: 'Inspeksi Harian / Mingguan', teknisi: 'Justang (IPSRS)', nextPm: '2027-03-01', hasil: 'Laik Pakai', note: 'Pembersihan filter udara & pengecekan 3 probe.' }
+    ];
+
+    const DEFAULT_DT = [
+      { id: 'dt_1', assetId: 'ast_1', assetNama: 'Pesawat Sinar-X DR-1 (Konvensional)', mulai: '2026-12-05T09:15', selesai: '2026-12-05T11:45', masalah: 'Koneksi Wi-Fi panel detektor DR terputus', teknisi: 'Justang (IPSRS)', status: 'Selesai', tindakan: 'Restart access point & kalibrasi ulang detektor (2.5 jam).' },
+      { id: 'dt_2', assetId: 'ast_2', assetNama: 'MSCT 64-Slice', mulai: '2026-12-11T14:00', selesai: '2026-12-11T18:30', masalah: 'Peringatan suhu ruangan tinggi (AC sentral drop)', teknisi: 'IPSRS & Teknisi AC', status: 'Selesai', tindakan: 'Pembersihan kondensor AC & recovery chiller (4.5 jam).' },
+      { id: 'dt_3', assetId: 'ast_4', assetNama: 'Mobile X-Ray IGD / Bedside', mulai: '2026-12-19T10:00', selesai: '', masalah: 'Baterai motor penggerak cepat drop saat dipakai bedside', teknisi: 'Justang (IPSRS) / Vendor', status: 'Proses IPSRS', tindakan: 'Pengecekan sel baterai & pengajuan penggantian; layanan bedside dialihkan sementara.' }
+    ];
+
+    const $ = (id) => document.getElementById(id);
+    const setText = (id, v) => { const el = $(id); if (el) el.textContent = v; };
+    const setHtml = (id, v) => { const el = $(id); if (el) el.innerHTML = v; };
+    const getVal = (id, d = '') => { const el = $(id); return el ? el.value : d; };
+    const setVal = (id, v) => { const el = $(id); if (el) el.value = v ?? ''; };
+    const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    const safeStr = (v) => String(v ?? '').trim();
+    const uid = (p) => `${p}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+    const fmtNum = (n) => Number(n || 0).toLocaleString('id-ID');
+    const fmtRp = (n) => 'Rp ' + Math.round(Number(n || 0)).toLocaleString('id-ID');
+    const pad2 = (n) => String(n).padStart(2, '0');
+    const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
+    const fmtDateId = (v) => {
+      if (!v) return '-';
+      const m = String(v).match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}:\d{2}))?/);
+      return m ? `${m[3]}/${m[2]}/${m[1]}${m[4] ? ' ' + m[4] : ''}` : String(v);
+    };
+    const deepClone = (v) => JSON.parse(JSON.stringify(v));
+    const loadJson = (k, fb) => { try { const r = localStorage.getItem(k); return r ? JSON.parse(r) : deepClone(fb); } catch { return deepClone(fb); } };
+    const saveJson = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+    const upsertById = (arr, item) => { const i = arr.findIndex((x) => x.id === item.id); if (i >= 0) arr[i] = item; else arr.push(item); };
+
+    const toast = (msg, type = 'success') => {
+      const box = $('toastContainer');
+      if (!box) return;
+      const cls = type === 'error' ? 'bg-rose-600 text-white' : (type === 'warn' ? 'bg-amber-600 text-white' : 'bg-slate-900 text-white');
+      const div = document.createElement('div');
+      div.className = `toast-enter px-3.5 py-2 rounded-xl shadow-lg text-xs font-medium ${cls}`;
+      div.textContent = msg;
+      box.appendChild(div);
+      setTimeout(() => { div.style.opacity = '0'; div.style.transition = 'opacity .25s'; setTimeout(() => div.remove(), 260); }, 3200);
+    };
+
+    const openModal = (id) => { const m = $(id); if (m) { m.classList.remove('hidden'); m.classList.add('flex'); } };
+    const closeModal = (id) => { const m = $(id); if (m) { m.classList.add('hidden'); m.classList.remove('flex'); } };
+
+    const state = {
+      activeModule: 'modul5',
+      m5Tab: 'stok',
+      m6Tab: 'aset',
+      shared: null,
+      charts: {},
+      confirmFn: null,
+      items: loadJson(KEYS.LOG_ITEMS, DEFAULT_ITEMS),
+      mutasi: loadJson(KEYS.LOG_MUTASI, DEFAULT_MUTASI),
+      suhu: loadJson(KEYS.LOG_SUHU, DEFAULT_SUHU),
+      assets: loadJson(KEYS.INV_ASSETS, DEFAULT_ASSETS),
+      pms: loadJson(KEYS.INV_PM, DEFAULT_PM),
+      downtimes: loadJson(KEYS.INV_DT, DEFAULT_DT)
+    };
+
+    const openConfirm = (title, desc, fn) => { setText('confirmTitle', title); setText('confirmDesc', desc); state.confirmFn = fn; openModal('confirmModal'); };
+    const closeConfirm = () => { state.confirmFn = null; closeModal('confirmModal'); };
+    const execConfirm = () => { const fn = state.confirmFn; closeConfirm(); if (typeof fn === 'function') fn(); };
+
+    const calcDaysLeft = (dateStr) => {
+      if (!dateStr) return 9999;
+      const t = new Date(dateStr + 'T23:59:59');
+      const now = new Date(); now.setHours(0, 0, 0, 0);
+      return Math.ceil((t.getTime() - now.getTime()) / 86400000);
+    };
+
+    const calcDtHours = (mulai, selesai) => {
+      if (!mulai) return 0;
+      const d1 = new Date(mulai);
+      const d2 = selesai ? new Date(selesai) : new Date();
+      if (isNaN(d1) || isNaN(d2)) return 0;
+      return Math.max(0, Number(((d2.getTime() - d1.getTime()) / 3600000).toFixed(1)));
+    };
+
+    const renderChart = (id, cfg) => {
+      if (state.charts[id]) { try { state.charts[id].destroy(); } catch {} delete state.charts[id]; }
+      const c = $(id);
+      if (!c || typeof Chart === 'undefined') return;
+      state.charts[id] = new Chart(c.getContext('2d'), cfg);
+    };
+
+    /* =========================================================================
+     * BRIDGE (MODULAR 1 <-> MODULAR 2)
+     * ========================================================================= */
+    const readSharedData = () => {
+      const snap = loadJson(KEYS.BRIDGE_SHARED, null);
+      if (snap && typeof snap === 'object') return { source: 'Shared Bridge (Auto)', ...snap };
+      const staffList = loadJson(KEYS.M1_STAFF, []);
+      const signers = loadJson(KEYS.M1_SIGNERS, null);
+      if (staffList.length || signers) return { source: 'LocalStorage Modular 1', updatedAt: null, periodLabel: '-', staffList, signers, simrsSummary: null };
+      return null;
+    };
+
+    const getStaffNames = () => {
+      const list = state.shared?.staffList;
+      if (Array.isArray(list) && list.length) return list.filter((s) => s.status === 'Aktif').map((s) => s.nama);
+      return ['dr. Muh. Iqbal, M.Kes, Sp.Rad', 'Sri Asnani, Amd.Rad', 'Winarsih Astuti, Amd.Rad', 'Risnawati, Amd.Rad', 'Faisal Amd.Rad', 'Justang (IPSRS)'];
+    };
+
+    const getSigners = () => state.shared?.signers || {
+      rsName: 'INSTALASI RADIOLOGI — RUMAH SAKIT UMUM DAERAH',
+      kepalaNama: 'dr. Muh. Iqbal, M.Kes, Sp.Rad',
+      kepalaNip: 'NIP. 19770111 200502 1 003',
+      karuNama: 'Sri Asnani, Amd.Rad',
+      karuNip: 'NIP. 19770728 200904 2 005',
+      kotaTgl: `Makassar, ${fmtDateId(todayStr())}`
+    };
+
+    const renderBridgeStatus = () => {
+      const d = state.shared;
+      const badge = $('bridgeConnBadge');
+      if (!d) {
+        if (badge) { badge.textContent = 'M1 Offline'; badge.className = 'hidden xl:inline-flex px-2 py-1 text-[10.5px] font-semibold rounded-lg bg-amber-50 text-amber-700 border border-amber-200'; }
+        setText('m2KpiStaff', '0'); setText('m2KpiStaffSub', 'Buka Modular 1 dulu atau Import JSON');
+        setText('m2KpiExams', '0'); setText('m2KpiPeriod', 'Periode: -');
+        setText('m2KpiBilling', 'Rp 0'); setText('m2KpiJasa', 'Jasa PL3: Rp 0');
+        setText('m2KpiKepala', '-'); setText('m2KpiKaru', 'Karu: -');
+        setText('m2SyncTime', 'Belum tersinkron');
+        setHtml('m2StaffPreviewBody', '<tr><td colspan="5" class="py-6 text-center text-slate-400">Belum ada data dari Modular 1.</td></tr>');
+        return;
+      }
+      if (badge) { badge.textContent = 'Bridge M1 Aktif'; badge.className = 'hidden xl:inline-flex px-2 py-1 text-[10.5px] font-semibold rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200'; }
+      const staff = Array.isArray(d.staffList) ? d.staffList : [];
+      setText('m2KpiStaff', fmtNum(staff.filter((s) => s.status === 'Aktif').length));
+      setText('m2KpiStaffSub', `dari ${fmtNum(staff.length)} terdaftar (${d.source})`);
+      const simrs = d.simrsSummary;
+      setText('m2KpiExams', simrs ? fmtNum(simrs.totalExams) : '0');
+      setText('m2KpiPeriod', `Periode: ${d.periodLabel || '-'}`);
+      setText('m2KpiBilling', simrs ? fmtRp(simrs.totalBilling) : 'Rp 0');
+      setText('m2KpiJasa', `Jasa PL3: ${simrs ? fmtRp(simrs.totalJasa) : 'Rp 0'}`);
+      setText('m2KpiKepala', d.signers?.kepalaNama || '-');
+      setText('m2KpiKaru', `Karu: ${d.signers?.karuNama || '-'}`);
+      setText('m2SyncTime', d.updatedAt ? `Sinkron: ${new Date(d.updatedAt).toLocaleString('id-ID')}` : d.source);
+      setHtml('m2StaffPreviewBody', staff.map((s, i) => `
+        <tr class="hover:bg-slate-50/80"><td class="px-3 text-slate-400">${i + 1}</td><td class="px-3 font-semibold text-slate-800">${esc(s.nama)}</td><td class="px-3 text-slate-600">${esc(s.role)}</td><td class="px-3 font-mono text-[11px] text-slate-500">${esc(s.nip || '-')}</td><td class="px-3"><span class="px-2 py-0.5 text-[10px] font-bold rounded-full ${s.status === 'Aktif' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}">${esc(s.status)}</span></td></tr>`).join('') || '<tr><td colspan="5" class="py-5 text-center text-slate-400">Kosong</td></tr>');
+    };
+
+    /* =========================================================================
+     * MODUL 5: LOGISTIK BHP & KONTRAS
+     * ========================================================================= */
+    const switchM5Tab = (tab) => {
+      state.m5Tab = tab;
+      document.querySelectorAll('.m5-tab-btn').forEach((b) => {
+        const act = b.dataset.m5Tab === tab;
+        b.className = act ? 'm5-tab-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-teal-600 text-white shadow-sm transition cursor-pointer' : 'm5-tab-btn px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:bg-slate-100 transition cursor-pointer';
+      });
+      document.querySelectorAll('.m5-panel').forEach((p) => p.classList.toggle('hidden', p.id !== `m5Panel-${tab}`));
+      renderMod5();
+    };
+
+    const renderMod5 = () => {
+      const lowCnt = state.items.filter((x) => Number(x.stok) <= Number(x.min)).length;
+      const expCnt = state.items.filter((x) => calcDaysLeft(x.exp) <= 90).length;
+      const b3Cnt = state.items.filter((x) => x.b3).length;
+      const totalVal = state.items.reduce((s, x) => s + (Number(x.stok) || 0) * (Number(x.harga) || 0), 0);
+      setText('logKpiTotal', fmtNum(state.items.length));
+      setText('logKpiB3Sub', `${fmtNum(b3Cnt)} item berkategori B3`);
+      setText('logKpiLow', fmtNum(lowCnt));
+      setText('logKpiExp', fmtNum(expCnt));
+      setText('logKpiVal', fmtRp(totalVal));
+      setText('logKpiMutSub', `${fmtNum(state.mutasi.length)} transaksi tercatat`);
+
+      if (state.m5Tab === 'stok') {
+        const q = safeStr(getVal('logSearchInput')).toLowerCase();
+        const catF = getVal('logCatFilter', 'ALL');
+        const alF = getVal('logAlertFilter', 'ALL');
+        const rows = state.items.filter((x) => {
+          if (catF !== 'ALL' && x.cat !== catF) return false;
+          if (alF === 'LOW' && Number(x.stok) > Number(x.min)) return false;
+          if (alF === 'EXP' && calcDaysLeft(x.exp) > 90) return false;
+          if (alF === 'B3' && !x.b3) return false;
+          if (q && !`${x.kode} ${x.nama} ${x.batch} ${x.lokasi}`.toLowerCase().includes(q)) return false;
+          return true;
+        });
+        setHtml('tableLogStokBody', rows.map((x) => {
+          const isLow = Number(x.stok) <= Number(x.min);
+          const dLeft = calcDaysLeft(x.exp);
+          const expCls = dLeft < 0 ? 'text-rose-600 font-bold' : (dLeft <= 90 ? 'text-amber-700 font-semibold' : 'text-slate-500');
+          const expTxt = dLeft < 0 ? `Expired (${Math.abs(dLeft)} hr)` : (dLeft <= 90 ? `H-${dLeft} hr` : fmtDateId(x.exp));
+          const stBadge = Number(x.stok) === 0 ? 'bg-rose-100 text-rose-700 border-rose-200' : (isLow ? 'bg-amber-100 text-amber-800 border-amber-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200');
+          const stLbl = Number(x.stok) === 0 ? 'Habis' : (isLow ? 'Menipis' : 'Aman');
+          return `<tr class="hover:bg-slate-50/80">
+            <td class="px-3 font-mono text-[11px] font-bold text-slate-700 whitespace-nowrap">${esc(x.kode)}</td>
+            <td class="px-3">
+              <div class="font-semibold text-slate-900">${esc(x.nama)} ${x.b3 ? '<span class="ml-1 px-1.5 py-0.5 text-[9px] font-bold rounded bg-amber-100 text-amber-800">B3</span>' : ''}</div>
+              <div class="text-[10px] text-slate-400">${esc(x.lokasi || '-')}</div>
+            </td>
+            <td class="px-2.5 text-[11px] text-slate-600 whitespace-nowrap">${esc(x.cat)}</td>
+            <td class="px-2.5 whitespace-nowrap"><div class="font-mono text-[10.5px] text-slate-700">${esc(x.batch || '-')}</div><div class="text-[10px] ${expCls}">${expTxt}</div></td>
+            <td class="px-2.5 text-right tabular-nums whitespace-nowrap"><span class="font-extrabold ${isLow ? 'text-rose-600' : 'text-teal-700'}">${fmtNum(x.stok)}</span> <span class="text-[10.5px] text-slate-400">/ ${fmtNum(x.min)} ${esc(x.satuan)}</span></td>
+            <td class="px-2.5 text-right tabular-nums whitespace-nowrap text-slate-700">${fmtRp(x.harga)}</td>
+            <td class="px-2.5 text-center"><span class="px-2 py-0.5 text-[10px] font-bold rounded-full border ${stBadge}">${stLbl}</span></td>
+            <td class="px-3 text-right whitespace-nowrap space-x-0.5">
+              <button type="button" onclick="RadMod2.openMutasiModal('${esc(x.id)}','MASUK')" title="Stok Masuk" class="px-1.5 py-0.5 text-[10.5px] font-bold rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-700 cursor-pointer">+Msk</button>
+              <button type="button" onclick="RadMod2.openMutasiModal('${esc(x.id)}','KELUAR')" title="Pemakaian" class="px-1.5 py-0.5 text-[10.5px] font-bold rounded bg-amber-50 hover:bg-amber-100 text-amber-800 cursor-pointer">-Pki</button>
+              <button type="button" onclick="RadMod2.openItemModal('${esc(x.id)}')" class="px-1.5 py-0.5 text-[10.5px] font-semibold rounded bg-sky-50 hover:bg-sky-100 text-sky-700 cursor-pointer">Edit</button>
+              <button type="button" onclick="RadMod2.deleteItem('${esc(x.id)}')" class="px-1.5 py-0.5 text-[10.5px] font-semibold rounded bg-rose-50 hover:bg-rose-100 text-rose-700 cursor-pointer">Hapus</button>
+            </td>
+          </tr>`;
+        }).join('') || '<tr><td colspan="8" class="py-6 text-center text-slate-400">Tidak ada item BHP/kontras yang cocok.</td></tr>');
+      } else if (state.m5Tab === 'mutasi') {
+        const tF = getVal('logMutTypeFilter', 'ALL');
+        const q = safeStr(getVal('logMutSearch')).toLowerCase();
+        const rows = state.mutasi.filter((m) => (tF === 'ALL' || m.jenis === tF) && (!q || `${m.itemNama} ${m.ref} ${m.petugas} ${m.ket}`.toLowerCase().includes(q)))
+          .sort((a, b) => String(b.tgl).localeCompare(String(a.tgl)));
+        setHtml('tableLogMutasiBody', rows.map((m) => `
+          <tr class="hover:bg-slate-50/80">
+            <td class="px-3 whitespace-nowrap">${fmtDateId(m.tgl)}</td>
+            <td class="px-2.5 text-center"><span class="px-2 py-0.5 text-[10px] font-bold rounded-full ${m.jenis === 'MASUK' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-100 text-amber-800'}">${m.jenis}</span></td>
+            <td class="px-3 font-semibold text-slate-800">${esc(m.itemNama)}</td>
+            <td class="px-2.5 text-right tabular-nums font-bold ${m.jenis === 'MASUK' ? 'text-emerald-700' : 'text-amber-700'}">${m.jenis === 'MASUK' ? '+' : '-'}${fmtNum(m.qty)} ${esc(m.satuan)}</td>
+            <td class="px-3 text-slate-600">${esc(m.ref || '-')}</td>
+            <td class="px-3 text-slate-700">${esc(m.petugas || '-')}</td>
+            <td class="px-3 text-[11px] text-slate-500">${esc(m.ket || '-')}</td>
+            <td class="px-2.5 text-right"><button type="button" onclick="RadMod2.deleteMutasi('${esc(m.id)}')" class="px-1.5 py-0.5 text-[10px] font-semibold rounded bg-rose-50 text-rose-700 cursor-pointer">Hapus</button></td>
+          </tr>`).join('') || '<tr><td colspan="8" class="py-6 text-center text-slate-400">Belum ada log mutasi.</td></tr>');
+      } else {
+        const sorted = [...state.suhu].sort((a, b) => `${a.tgl} ${a.jam}`.localeCompare(`${b.tgl} ${b.jam}`));
+        renderChart('chartLogSuhu', {
+          type: 'line',
+          data: {
+            labels: sorted.map((s) => s.tgl.slice(8) + '/' + s.tgl.slice(5, 7)),
+            datasets: [
+              { label: 'Suhu (°C)', data: sorted.map((s) => Number(s.temp)), borderColor: '#0d9488', backgroundColor: 'rgba(13,148,136,0.12)', fill: true, tension: 0.3 },
+              { label: 'Batas Maks (25°C)', data: sorted.map(() => 25), borderColor: '#f43f5e', borderDash: [5, 5], pointRadius: 0, fill: false }
+            ]
+          },
+          options: { responsive: true, maintainAspectRatio: false, scales: { y: { min: 10, max: 32 } }, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } } } }
+        });
+        setHtml('tableLogSuhuBody', [...sorted].reverse().map((s) => {
+          const ok = Number(s.temp) >= 15 && Number(s.temp) <= 25 && Number(s.rh) >= 35 && Number(s.rh) <= 65;
+          return `<tr class="hover:bg-slate-50/80">
+            <td class="px-3 whitespace-nowrap">${fmtDateId(s.tgl)} <span class="font-mono text-slate-400">${esc(s.jam)}</span></td>
+            <td class="px-3 font-medium text-slate-800">${esc(s.lokasi)}</td>
+            <td class="px-2.5 text-right tabular-nums font-bold ${Number(s.temp) > 25 || Number(s.temp) < 15 ? 'text-rose-600' : 'text-teal-700'}">${Number(s.temp).toFixed(1)}°C</td>
+            <td class="px-2.5 text-right tabular-nums">${s.rh}%</td>
+            <td class="px-2.5 text-center"><span class="px-2 py-0.5 text-[10px] font-bold rounded-full ${ok ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-100 text-rose-700'}">${ok ? 'Normal' : 'Di Luar Batas'}</span></td>
+            <td class="px-3 text-slate-600">${esc(s.petugas)}</td>
+            <td class="px-2.5 text-right"><button type="button" onclick="RadMod2.deleteSuhu('${esc(s.id)}')" class="px-1.5 py-0.5 text-[10px] font-semibold rounded bg-rose-50 text-rose-700 cursor-pointer">Hapus</button></td>
+          </tr>`;
+        }).join('') || '<tr><td colspan="7" class="py-5 text-center text-slate-400">Belum ada catatan suhu.</td></tr>');
+      }
+    };
+
+    const openItemModal = (id) => {
+      const x = id ? state.items.find((i) => i.id === id) : null;
+      setText('itemModalTitle', x ? 'Edit Item BHP / Kontras' : 'Tambah Item BHP / Media Kontras');
+      setVal('itmId', x?.id || ''); setVal('itmKode', x?.kode || ''); setVal('itmNama', x?.nama || '');
+      setVal('itmCat', x?.cat || 'Media Kontras IV'); setVal('itmSatuan', x?.satuan || 'Vial');
+      setVal('itmStok', x?.stok ?? 0); setVal('itmMin', x?.min ?? 5); setVal('itmHarga', x?.harga ?? 0);
+      setVal('itmBatch', x?.batch || ''); setVal('itmExp', x?.exp || ''); setVal('itmLokasi', x?.lokasi || '');
+      const b3El = $('itmB3'); if (b3El) b3El.checked = Boolean(x?.b3);
+      openModal('itemModal');
+    };
+    const saveItem = () => {
+      const item = {
+        id: safeStr(getVal('itmId')) || uid('itm'),
+        kode: safeStr(getVal('itmKode')).toUpperCase(),
+        nama: safeStr(getVal('itmNama')),
+        cat: getVal('itmCat'),
+        satuan: safeStr(getVal('itmSatuan')) || 'Pcs',
+        stok: Math.max(0, Number(getVal('itmStok')) || 0),
+        min: Math.max(0, Number(getVal('itmMin')) || 0),
+        harga: Math.max(0, Number(getVal('itmHarga')) || 0),
+        batch: safeStr(getVal('itmBatch')),
+        exp: getVal('itmExp'),
+        lokasi: safeStr(getVal('itmLokasi')),
+        b3: Boolean($('itmB3')?.checked)
+      };
+      upsertById(state.items, item); saveJson(KEYS.LOG_ITEMS, state.items); closeModal('itemModal'); renderMod5(); toast('Item BHP/Kontras disimpan.');
+    };
+    const deleteItem = (id) => openConfirm('Hapus Item', 'Hapus item ini dari Master Logistik?', () => { state.items = state.items.filter((x) => x.id !== id); saveJson(KEYS.LOG_ITEMS, state.items); renderMod5(); toast('Item dihapus.'); });
+
+    const openMutasiModal = (itemId, jenis) => {
+      const sel = $('mutItem');
+      if (sel) sel.innerHTML = state.items.map((x) => `<option value="${esc(x.id)}">${esc(x.kode)} — ${esc(x.nama)} (Stok: ${x.stok} ${esc(x.satuan)})</option>`).join('');
+      const pSel = $('mutPetugas');
+      if (pSel) pSel.innerHTML = getStaffNames().map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+      setVal('mutTgl', todayStr());
+      setVal('mutJenis', jenis || 'KELUAR');
+      if (itemId) setVal('mutItem', itemId);
+      setVal('mutQty', 1); setVal('mutRef', ''); setVal('mutKet', '');
+      openModal('mutasiModal');
+    };
+    const saveMutasi = () => {
+      const item = state.items.find((x) => x.id === getVal('mutItem'));
+      if (!item) return;
+      const jenis = getVal('mutJenis', 'KELUAR');
+      const qty = Math.max(1, Number(getVal('mutQty')) || 1);
+      if (jenis === 'KELUAR') item.stok = Math.max(0, Number(item.stok) - qty);
+      else item.stok = Number(item.stok) + qty;
+      state.mutasi.push({ id: uid('mut'), tgl: getVal('mutTgl'), jenis, itemId: item.id, itemNama: item.nama, qty, satuan: item.satuan, ref: safeStr(getVal('mutRef')), petugas: getVal('mutPetugas'), ket: safeStr(getVal('mutKet')) });
+      saveJson(KEYS.LOG_ITEMS, state.items); saveJson(KEYS.LOG_MUTASI, state.mutasi); closeModal('mutasiModal'); renderMod5(); toast(`Mutasi ${jenis} dicatat & stok diperbarui.`);
+    };
+    const deleteMutasi = (id) => openConfirm('Hapus Mutasi', 'Hapus baris mutasi ini? (Saldo stok tidak berubah otomatis)', () => { state.mutasi = state.mutasi.filter((x) => x.id !== id); saveJson(KEYS.LOG_MUTASI, state.mutasi); renderMod5(); });
+
+    const openSuhuModal = () => {
+      const pSel = $('shPetugas');
+      if (pSel) pSel.innerHTML = getStaffNames().map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+      setVal('shTgl', todayStr()); setVal('shJam', '08:00'); setVal('shTemp', '21.5'); setVal('shRh', '52');
+      openModal('suhuModal');
+    };
+    const saveSuhu = () => {
+      state.suhu.push({ id: uid('sh'), tgl: getVal('shTgl'), jam: getVal('shJam'), lokasi: getVal('shLokasi'), temp: Number(getVal('shTemp')), rh: Number(getVal('shRh')), petugas: getVal('shPetugas') });
+      saveJson(KEYS.LOG_SUHU, state.suhu); closeModal('suhuModal'); renderMod5(); toast('Log suhu penyimpanan dicatat.');
+    };
+    const deleteSuhu = (id) => { state.suhu = state.suhu.filter((x) => x.id !== id); saveJson(KEYS.LOG_SUHU, state.suhu); renderMod5(); };
+
+    const resetLogistikDefault = () => openConfirm('Reset Data Logistik', 'Kembalikan seluruh data Modul 5 ke data contoh awal?', () => {
+      state.items = deepClone(DEFAULT_ITEMS); state.mutasi = deepClone(DEFAULT_MUTASI); state.suhu = deepClone(DEFAULT_SUHU);
+      saveJson(KEYS.LOG_ITEMS, state.items); saveJson(KEYS.LOG_MUTASI, state.mutasi); saveJson(KEYS.LOG_SUHU, state.suhu);
+      renderMod5(); toast('Data Modul 5 direset.');
+    });
+
+    /* =========================================================================
+     * MODUL 6: INVENTARIS, PREVENTIVE MAINTENANCE & DOWNTIME ALAT
+     * ========================================================================= */
+    const switchM6Tab = (tab) => {
+      state.m6Tab = tab;
+      document.querySelectorAll('.m6-tab-btn').forEach((b) => {
+        const act = b.dataset.m6Tab === tab;
+        b.className = act ? 'm6-tab-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white shadow-sm transition cursor-pointer' : 'm6-tab-btn px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:bg-slate-100 transition cursor-pointer';
+      });
+      document.querySelectorAll('.m6-panel').forEach((p) => p.classList.toggle('hidden', p.id !== `m6Panel-${tab}`));
+      renderMod6();
+    };
+
+    const renderMod6 = () => {
+      const okCnt = state.assets.filter((a) => a.kondisi === 'Berfungsi Baik').length;
+      const downCnt = state.assets.filter((a) => a.kondisi === 'Downtime / Rusak' || a.kondisi === 'Dalam Perbaikan').length;
+      const pmDueCnt = state.assets.filter((a) => calcDaysLeft(a.nextPm) <= 30).length;
+      const totalDtHrs = state.downtimes.reduce((s, d) => s + calcDtHours(d.mulai, d.selesai), 0);
+
+      // Hitung uptime per alat (berbasis 720 jam = 30 hari)
+      const uptimes = state.assets.map((a) => {
+        const hrs = state.downtimes.filter((d) => d.assetId === a.id).reduce((s, d) => s + calcDtHours(d.mulai, d.selesai), 0);
+        return { nama: a.nama, hrs, pct: Math.max(0, Number((((720 - hrs) / 720) * 100).toFixed(1))) };
+      });
+      const avgUptime = uptimes.length ? (uptimes.reduce((s, u) => s + u.pct, 0) / uptimes.length) : 100;
+
+      setText('invKpiTotal', fmtNum(state.assets.length));
+      setText('invKpiActiveSub', `${fmtNum(okCnt)} berfungsi baik`);
+      setText('invKpiDownCnt', fmtNum(downCnt));
+      setText('invKpiDtHours', `${totalDtHrs.toFixed(1)} jam total downtime`);
+      setText('invKpiUptime', `${avgUptime.toFixed(1)}%`);
+      setText('invKpiPmDue', fmtNum(pmDueCnt));
+
+      if (state.m6Tab === 'aset') {
+        const q = safeStr(getVal('invSearchInput')).toLowerCase();
+        const cF = getVal('invCondFilter', 'ALL');
+        const rows = state.assets.filter((a) => (cF === 'ALL' || a.kondisi === cF) && (!q || `${a.kode} ${a.nama} ${a.merk} ${a.sn} ${a.lokasi}`.toLowerCase().includes(q)));
+        const cCls = { 'Berfungsi Baik': 'bg-emerald-50 text-emerald-700 border-emerald-200', 'Dalam Perbaikan': 'bg-amber-100 text-amber-800 border-amber-200', 'Downtime / Rusak': 'bg-rose-100 text-rose-700 border-rose-200', Standby: 'bg-slate-100 text-slate-600 border-slate-200' };
+        setHtml('tableInvAsetBody', rows.map((a) => {
+          const dLeft = calcDaysLeft(a.nextPm);
+          const pmCls = dLeft < 0 ? 'text-rose-600 font-bold' : (dLeft <= 30 ? 'text-amber-700 font-semibold' : 'text-slate-600');
+          return `<tr class="hover:bg-slate-50/80">
+            <td class="px-3 font-mono text-[11px] font-bold text-slate-700 whitespace-nowrap">${esc(a.kode)}</td>
+            <td class="px-3"><div class="font-semibold text-slate-900">${esc(a.nama)}</div><div class="text-[10px] text-slate-400">${esc(a.merk || '-')}</div></td>
+            <td class="px-2.5 text-[11px] text-slate-600 whitespace-nowrap">${esc(a.mod)}</td>
+            <td class="px-2.5 font-mono text-[10.5px] text-slate-600 whitespace-nowrap">${esc(a.sn || '-')} <span class="text-slate-400">(${esc(a.tahun || '-')})</span></td>
+            <td class="px-2.5"><div class="text-[11px] text-slate-800">${esc(a.lokasi || '-')}</div><div class="text-[10px] text-slate-400">${esc(a.vendor || '-')}</div></td>
+            <td class="px-2.5 whitespace-nowrap text-[11px] ${pmCls}">${fmtDateId(a.nextPm)}${dLeft <= 30 ? (dLeft < 0 ? ' (Lewat)' : ` (H-${dLeft})`) : ''}</td>
+            <td class="px-2.5 text-center whitespace-nowrap"><span class="px-2 py-0.5 text-[10px] font-bold rounded-full border ${cCls[a.kondisi] || cCls.Standby}">${esc(a.kondisi)}</span></td>
+            <td class="px-3 text-right whitespace-nowrap space-x-0.5">
+              <button type="button" onclick="RadMod2.openPmModal('${esc(a.id)}')" class="px-1.5 py-0.5 text-[10.5px] font-semibold rounded bg-teal-50 text-teal-700 cursor-pointer">+PM</button>
+              <button type="button" onclick="RadMod2.openDowntimeModal('','${esc(a.id)}')" class="px-1.5 py-0.5 text-[10.5px] font-semibold rounded bg-rose-50 text-rose-700 cursor-pointer">Lapor</button>
+              <button type="button" onclick="RadMod2.openAssetModal('${esc(a.id)}')" class="px-1.5 py-0.5 text-[10.5px] font-semibold rounded bg-sky-50 text-sky-700 cursor-pointer">Edit</button>
+              <button type="button" onclick="RadMod2.deleteAsset('${esc(a.id)}')" class="px-1.5 py-0.5 text-[10.5px] font-semibold rounded bg-slate-100 text-slate-600 hover:bg-rose-50 hover:text-rose-700 cursor-pointer">Hapus</button>
+            </td>
+          </tr>`;
+        }).join('') || '<tr><td colspan="8" class="py-6 text-center text-slate-400">Tidak ada alat yang cocok.</td></tr>');
+      } else if (state.m6Tab === 'pm') {
+        const f = getVal('invPmFilter', 'ALL');
+        const rows = state.pms.filter((p) => f === 'ALL' || p.hasil === f).sort((a, b) => String(b.tgl).localeCompare(String(a.tgl)));
+        setHtml('tableInvPmBody', rows.map((p) => `
+          <tr class="hover:bg-slate-50/80">
+            <td class="px-3 whitespace-nowrap">${fmtDateId(p.tgl)}</td>
+            <td class="px-3 font-semibold text-slate-900">${esc(p.assetNama)}</td>
+            <td class="px-2.5 text-slate-600">${esc(p.jenis)}</td>
+            <td class="px-3 text-slate-700">${esc(p.teknisi)}</td>
+            <td class="px-2.5 whitespace-nowrap font-medium text-teal-700">${fmtDateId(p.nextPm)}</td>
+            <td class="px-2.5 text-center"><span class="px-2 py-0.5 text-[10px] font-bold rounded-full ${p.hasil === 'Laik Pakai' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-100 text-amber-800'}">${esc(p.hasil)}</span></td>
+            <td class="px-3 text-[11px] text-slate-500">${esc(p.note || '-')}</td>
+            <td class="px-2.5 text-right"><button type="button" onclick="RadMod2.deletePm('${esc(p.id)}')" class="px-1.5 py-0.5 text-[10px] font-semibold rounded bg-rose-50 text-rose-700 cursor-pointer">Hapus</button></td>
+          </tr>`).join('') || '<tr><td colspan="8" class="py-6 text-center text-slate-400">Belum ada riwayat PM.</td></tr>');
+      } else {
+        renderChart('chartInvUptime', {
+          type: 'bar',
+          data: {
+            labels: uptimes.map((u) => u.nama.length > 22 ? u.nama.slice(0, 20) + '…' : u.nama),
+            datasets: [{ label: 'Uptime (%)', data: uptimes.map((u) => u.pct), backgroundColor: uptimes.map((u) => u.pct >= 95 ? '#0d9488' : '#f59e0b'), borderRadius: 4 }]
+          },
+          options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, scales: { x: { min: 0, max: 100, ticks: { callback: (v) => v + '%' } } }, plugins: { legend: { display: false } } }
+        });
+
+        const sF = getVal('invDtStatFilter', 'ALL');
+        const rows = state.downtimes.filter((d) => sF === 'ALL' || d.status === sF).sort((a, b) => String(b.mulai).localeCompare(String(a.mulai)));
+        const stCls = { Selesai: 'bg-emerald-50 text-emerald-700 border-emerald-200', 'Proses IPSRS': 'bg-amber-100 text-amber-800 border-amber-200', 'Tunggu Sparepart': 'bg-rose-100 text-rose-700 border-rose-200' };
+        setHtml('tableInvDtBody', rows.map((d) => {
+          const hrs = calcDtHours(d.mulai, d.selesai);
+          return `<tr class="hover:bg-slate-50/80">
+            <td class="px-3 whitespace-nowrap text-[11px]"><div class="font-semibold">${fmtDateId(d.mulai)}</div><div class="text-[10px] text-slate-400">${d.selesai ? 's/d ' + fmtDateId(d.selesai) : 'Masih berlangsung'}</div></td>
+            <td class="px-3"><div class="font-semibold text-slate-900">${esc(d.assetNama)}</div><div class="text-[11px] text-rose-700">${esc(d.masalah)}</div></td>
+            <td class="px-2.5 text-right tabular-nums font-bold ${hrs > 4 ? 'text-rose-600' : 'text-amber-700'} whitespace-nowrap">${hrs.toFixed(1)} jam</td>
+            <td class="px-3 text-[11px] text-slate-600"><div class="font-medium text-slate-800">${esc(d.teknisi || '-')}</div><div>${esc(d.tindakan || '-')}</div></td>
+            <td class="px-2.5 text-center whitespace-nowrap"><button type="button" onclick="RadMod2.cycleDtStatus('${esc(d.id)}')" class="px-2 py-0.5 text-[10px] font-bold rounded-full border cursor-pointer ${stCls[d.status] || stCls['Proses IPSRS']}">${esc(d.status)}</button></td>
+            <td class="px-2.5 text-right whitespace-nowrap space-x-0.5">
+              <button type="button" onclick="RadMod2.openDowntimeModal('${esc(d.id)}')" class="px-1.5 py-0.5 text-[10px] font-semibold rounded bg-sky-50 text-sky-700 cursor-pointer">Edit</button>
+              <button type="button" onclick="RadMod2.deleteDowntime('${esc(d.id)}')" class="px-1.5 py-0.5 text-[10px] font-semibold rounded bg-rose-50 text-rose-700 cursor-pointer">Hapus</button>
+            </td>
+          </tr>`;
+        }).join('') || '<tr><td colspan="6" class="py-6 text-center text-slate-400">Tidak ada catatan downtime.</td></tr>');
+      }
+    };
+
+    const openAssetModal = (id) => {
+      const a = id ? state.assets.find((x) => x.id === id) : null;
+      setText('assetModalTitle', a ? 'Edit Inventaris Alat' : 'Tambah Inventaris Alat Radiologi');
+      setVal('astId', a?.id || ''); setVal('astKode', a?.kode || ''); setVal('astNama', a?.nama || '');
+      setVal('astMod', a?.mod || 'Konvensional (X-Ray)'); setVal('astMerk', a?.merk || '');
+      setVal('astSn', a?.sn || ''); setVal('astTahun', a?.tahun || 2024);
+      setVal('astLokasi', a?.lokasi || ''); setVal('astVendor', a?.vendor || '');
+      setVal('astKondisi', a?.kondisi || 'Berfungsi Baik'); setVal('astNextPm', a?.nextPm || '');
+      openModal('assetModal');
+    };
+    const saveAsset = () => {
+      upsertById(state.assets, {
+        id: safeStr(getVal('astId')) || uid('ast'), kode: safeStr(getVal('astKode')).toUpperCase(),
+        nama: safeStr(getVal('astNama')), mod: getVal('astMod'), merk: safeStr(getVal('astMerk')),
+        sn: safeStr(getVal('astSn')), tahun: Number(getVal('astTahun')) || 2024, lokasi: safeStr(getVal('astLokasi')),
+        vendor: safeStr(getVal('astVendor')), kondisi: getVal('astKondisi'), nextPm: getVal('astNextPm')
+      });
+      saveJson(KEYS.INV_ASSETS, state.assets); closeModal('assetModal'); renderMod6(); toast('Data inventaris alat disimpan.');
+    };
+    const deleteAsset = (id) => openConfirm('Hapus Alat', 'Hapus alat ini dari daftar inventaris?', () => { state.assets = state.assets.filter((x) => x.id !== id); saveJson(KEYS.INV_ASSETS, state.assets); renderMod6(); toast('Alat dihapus.'); });
+
+    const openPmModal = (assetId) => {
+      const sel = $('pmAsset');
+      if (sel) sel.innerHTML = state.assets.map((a) => `<option value="${esc(a.id)}">${esc(a.kode)} — ${esc(a.nama)}</option>`).join('');
+      if (assetId) setVal('pmAsset', assetId);
+      setVal('pmTgl', todayStr());
+      const nxt = new Date(); nxt.setMonth(nxt.getMonth() + 3);
+      setVal('pmNext', `${nxt.getFullYear()}-${pad2(nxt.getMonth() + 1)}-${pad2(nxt.getDate())}`);
+      setVal('pmTeknisi', 'Justang (IPSRS)'); setVal('pmNote', '');
+      openModal('pmModal');
+    };
+    const savePm = () => {
+      const a = state.assets.find((x) => x.id === getVal('pmAsset'));
+      if (!a) return;
+      const nextPm = getVal('pmNext');
+      a.nextPm = nextPm;
+      state.pms.push({ id: uid('pm'), tgl: getVal('pmTgl'), assetId: a.id, assetNama: a.nama, jenis: getVal('pmJenis'), teknisi: safeStr(getVal('pmTeknisi')), nextPm, hasil: getVal('pmHasil'), note: safeStr(getVal('pmNote')) });
+      saveJson(KEYS.INV_ASSETS, state.assets); saveJson(KEYS.INV_PM, state.pms); closeModal('pmModal'); renderMod6(); toast('Catatan Preventive Maintenance disimpan.');
+    };
+    const deletePm = (id) => { state.pms = state.pms.filter((x) => x.id !== id); saveJson(KEYS.INV_PM, state.pms); renderMod6(); };
+
+    const openDowntimeModal = (id, preAssetId) => {
+      const sel = $('dtAsset');
+      if (sel) sel.innerHTML = state.assets.map((a) => `<option value="${esc(a.id)}">${esc(a.kode)} — ${esc(a.nama)}</option>`).join('');
+      const d = id ? state.downtimes.find((x) => x.id === id) : null;
+      setText('dtModalTitle', d ? 'Edit Log Downtime / Perbaikan' : 'Lapor Kerusakan / Downtime Alat');
+      setVal('dtId', d?.id || '');
+      if (d?.assetId) setVal('dtAsset', d.assetId);
+      else if (preAssetId) setVal('dtAsset', preAssetId);
+      setVal('dtMulai', d?.mulai || `${todayStr()}T08:00`);
+      setVal('dtSelesai', d?.selesai || '');
+      setVal('dtMasalah', d?.masalah || '');
+      setVal('dtTeknisi', d?.teknisi || 'Justang (IPSRS)');
+      setVal('dtStatus', d?.status || 'Proses IPSRS');
+      setVal('dtTindakan', d?.tindakan || '');
+      openModal('dtModal');
+    };
+    const saveDowntime = () => {
+      const a = state.assets.find((x) => x.id === getVal('dtAsset'));
+      if (!a) return;
+      const status = getVal('dtStatus', 'Proses IPSRS');
+      let selesai = getVal('dtSelesai');
+      if (status === 'Selesai' && !selesai) selesai = `${todayStr()}T${pad2(new Date().getHours())}:${pad2(new Date().getMinutes())}`;
+      upsertById(state.downtimes, { id: safeStr(getVal('dtId')) || uid('dt'), assetId: a.id, assetNama: a.nama, mulai: getVal('dtMulai'), selesai, masalah: safeStr(getVal('dtMasalah')), teknisi: safeStr(getVal('dtTeknisi')), status, tindakan: safeStr(getVal('dtTindakan')) });
+      a.kondisi = status === 'Selesai' ? 'Berfungsi Baik' : 'Dalam Perbaikan';
+      saveJson(KEYS.INV_ASSETS, state.assets); saveJson(KEYS.INV_DT, state.downtimes); closeModal('dtModal'); renderMod6(); toast('Log downtime & status alat diperbarui.');
+    };
+    const cycleDtStatus = (id) => {
+      const d = state.downtimes.find((x) => x.id === id); if (!d) return;
+      const ord = ['Proses IPSRS', 'Tunggu Sparepart', 'Selesai'];
+      d.status = ord[(ord.indexOf(d.status) + 1) % ord.length];
+      if (d.status === 'Selesai' && !d.selesai) d.selesai = `${todayStr()}T${pad2(new Date().getHours())}:${pad2(new Date().getMinutes())}`;
+      const a = state.assets.find((x) => x.id === d.assetId);
+      if (a) a.kondisi = d.status === 'Selesai' ? 'Berfungsi Baik' : 'Dalam Perbaikan';
+      saveJson(KEYS.INV_ASSETS, state.assets); saveJson(KEYS.INV_DT, state.downtimes); renderMod6();
+    };
+    const deleteDowntime = (id) => openConfirm('Hapus Log Downtime', 'Hapus catatan gangguan/downtime ini?', () => { state.downtimes = state.downtimes.filter((x) => x.id !== id); saveJson(KEYS.INV_DT, state.downtimes); renderMod6(); });
+
+    const resetInvDefault = () => openConfirm('Reset Data Inventaris', 'Kembalikan seluruh data Modul 6 ke data contoh awal?', () => {
+      state.assets = deepClone(DEFAULT_ASSETS); state.pms = deepClone(DEFAULT_PM); state.downtimes = deepClone(DEFAULT_DT);
+      saveJson(KEYS.INV_ASSETS, state.assets); saveJson(KEYS.INV_PM, state.pms); saveJson(KEYS.INV_DT, state.downtimes);
+      renderMod6(); toast('Data Modul 6 direset.');
+    });
+
+    /* =========================================================================
+     * EXPORT EXCEL & PDF (TERHUBUNG PENANDATANGAN MODULAR 1)
+     * ========================================================================= */
+    const exportExcel = () => {
+      const sheets = state.activeModule === 'modul6'
+        ? {
+            '1_Inventaris_Alat': [['KODE', 'NAMA ALAT', 'MODALITAS', 'MERK/TIPE', 'NO SERI', 'TAHUN', 'LOKASI', 'VENDOR', 'KONDISI', 'JADWAL PM'], ...state.assets.map((a) => [a.kode, a.nama, a.mod, a.merk, a.sn, a.tahun, a.lokasi, a.vendor, a.kondisi, a.nextPm])],
+            '2_Preventive_Maint': [['TGL PM', 'ALAT', 'JENIS', 'PELAKSANA', 'PM BERIKUTNYA', 'HASIL', 'CATATAN'], ...state.pms.map((p) => [p.tgl, p.assetNama, p.jenis, p.teknisi, p.nextPm, p.hasil, p.note])],
+            '3_Downtime_Alat': [['MULAI', 'SELESAI', 'DURASI (JAM)', 'ALAT', 'GANGGUAN', 'TEKNISI', 'STATUS', 'TINDAKAN'], ...state.downtimes.map((d) => [d.mulai, d.selesai || 'Berlangsung', calcDtHours(d.mulai, d.selesai), d.assetNama, d.masalah, d.teknisi, d.status, d.tindakan])]
+          }
+        : {
+            '1_Kartu_Stok_BHP': [['KODE', 'NAMA ITEM', 'KATEGORI', 'SATUAN', 'STOK', 'MIN STOK', 'HARGA SATUAN', 'BATCH', 'EXPIRED', 'LOKASI', 'B3'], ...state.items.map((x) => [x.kode, x.nama, x.cat, x.satuan, x.stok, x.min, x.harga, x.batch, x.exp, x.lokasi, x.b3 ? 'Ya' : 'Tidak'])],
+            '2_Mutasi_Stok': [['TANGGAL', 'JENIS', 'ITEM', 'QTY', 'SATUAN', 'UNIT/REF', 'PETUGAS', 'KETERANGAN'], ...state.mutasi.map((m) => [m.tgl, m.jenis, m.itemNama, m.qty, m.satuan, m.ref, m.petugas, m.ket])],
+            '3_Log_Suhu_B3': [['TANGGAL', 'JAM', 'LOKASI', 'SUHU (C)', 'RH (%)', 'PETUGAS'], ...state.suhu.map((s) => [s.tgl, s.jam, s.lokasi, s.temp, s.rh, s.petugas])]
+          };
+      const base = state.activeModule === 'modul6' ? `RadRekap_Modul6_Inventaris_${todayStr()}` : `RadRekap_Modul5_Logistik_BHP_${todayStr()}`;
+      if (typeof XLSX !== 'undefined' && XLSX.utils) {
+        const wb = XLSX.utils.book_new();
+        Object.entries(sheets).forEach(([name, aoa]) => XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), name.slice(0, 31)));
+        XLSX.writeFile(wb, `${base}.xlsx`);
+        toast(`File "${base}.xlsx" berhasil diunduh.`);
+      } else {
+        toast('Pustaka Excel sedang dimuat, coba lagi sebentar.', 'warn');
+      }
+    };
+
+    const downloadPdf = () => {
+      if (!window.jspdf || !window.jspdf.jsPDF) { toast('Pustaka PDF belum siap. Pastikan koneksi internet aktif.', 'warn'); return; }
+      const sig = getSigners();
+      const doc = new window.jspdf.jsPDF({ orientation: 'l', unit: 'mm', format: 'a4' });
+      const pageW = doc.internal.pageSize.getWidth();
+      const pageH = doc.internal.pageSize.getHeight();
+      let y = 12;
+      const title = state.activeModule === 'modul6' ? 'LAPORAN INVENTARIS, MAINTENANCE & DOWNTIME ALAT RADIOLOGI' : 'LAPORAN LOGISTIK BHP, MEDIA KONTRAS & SUHU PENYIMPANAN';
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(11.5); doc.text(sig.rsName, pageW / 2, y, { align: 'center' }); y += 5;
+      doc.setFontSize(9.5); doc.text(title, pageW / 2, y, { align: 'center' }); y += 4;
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.text(`Tanggal Cetak: ${fmtDateId(todayStr())}`, pageW / 2, y, { align: 'center' }); y += 3;
+      doc.line(14, y, pageW - 14, y); y += 5;
+
+      if (state.activeModule === 'modul6') {
+        doc.autoTable({ startY: y, head: [['Kode', 'Nama Alat', 'Modalitas', 'Merk/Tipe', 'No. Seri', 'Lokasi', 'Jadwal PM', 'Kondisi']], body: state.assets.map((a) => [a.kode, a.nama, a.mod, a.merk, a.sn, a.lokasi, fmtDateId(a.nextPm), a.kondisi]), styles: { fontSize: 7.5 } });
+        y = (doc.lastAutoTable?.finalY || y) + 6;
+        doc.autoTable({ startY: y, head: [['Waktu Mulai', 'Alat', 'Gangguan', 'Durasi (Jam)', 'Teknisi', 'Status']], body: state.downtimes.map((d) => [fmtDateId(d.mulai), d.assetNama, d.masalah, calcDtHours(d.mulai, d.selesai).toFixed(1), d.teknisi, d.status]), styles: { fontSize: 7.5 } });
+      } else {
+        doc.autoTable({ startY: y, head: [['Kode', 'Nama BHP / Kontras', 'Kategori', 'Batch', 'Expired', 'Stok', 'Min', 'Harga Satuan', 'B3']], body: state.items.map((x) => [x.kode, x.nama, x.cat, x.batch, fmtDateId(x.exp), `${x.stok} ${x.satuan}`, x.min, fmtRp(x.harga), x.b3 ? 'B3' : '-']), styles: { fontSize: 7.5 } });
+      }
+
+      y = Math.max(y, (doc.lastAutoTable?.finalY || y) + 10);
+      if (y > pageH - 38) { doc.addPage(); y = 18; }
+      doc.setFontSize(8);
+      doc.text('Mengetahui,', 58, y, { align: 'center' }); doc.text(sig.kotaTgl || `Makassar, ${fmtDateId(todayStr())}`, pageW - 58, y, { align: 'center' }); y += 4;
+      doc.setFont('helvetica', 'bold');
+      doc.text('Kepala Instalasi Radiologi', 58, y, { align: 'center' }); doc.text('Kepala Ruangan Radiologi', pageW - 58, y, { align: 'center' }); y += 16;
+      doc.text(sig.kepalaNama, 58, y, { align: 'center' }); doc.text(sig.karuNama, pageW - 58, y, { align: 'center' }); y += 4;
+      doc.setFont('helvetica', 'normal');
+      doc.text(sig.kepalaNip, 58, y, { align: 'center' }); doc.text(sig.karuNip, pageW - 58, y, { align: 'center' });
+
+      const pdfName = state.activeModule === 'modul6' ? `RadRekap_Modul6_Inventaris_${todayStr()}.pdf` : `RadRekap_Modul5_Logistik_${todayStr()}.pdf`;
+      doc.save(pdfName);
+      toast(`File PDF "${pdfName}" berhasil diunduh.`);
+    };
+
+    /* =========================================================================
+     * NAVIGATION & PUBLIC API
+     * ========================================================================= */
+    const refreshBridge = (notify = false) => {
+      state.shared = readSharedData();
+      renderBridgeStatus();
+      if (notify) toast(state.shared ? 'Data dari Modular 1 berhasil dimuat ulang.' : 'Belum ditemukan snapshot dari Modular 1.', state.shared ? 'success' : 'warn');
+    };
+
+    const switchModule = (mod) => {
+      state.activeModule = mod;
+      const map = { modul5: ['navM2Mod5', 'm2Mod5Container'], modul6: ['navM2Mod6', 'm2Mod6Container'], home: ['navM2Home', 'm2HomeContainer'] };
+      Object.entries(map).forEach(([k, [btnId, contId]]) => {
+        const act = k === mod;
+        const b = $(btnId); const c = $(contId);
+        if (b) b.className = act ? 'px-2.5 py-1 rounded-md bg-indigo-600 text-white shadow-sm transition cursor-pointer' : 'px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition cursor-pointer';
+        if (c) c.classList.toggle('hidden', !act);
+      });
+      if (mod === 'modul5') switchM5Tab(state.m5Tab);
+      else if (mod === 'modul6') switchM6Tab(state.m6Tab);
+      else renderBridgeStatus();
+    };
+
+    const openBridge = () => {
+      const cfg = loadJson(KEYS.BRIDGE_CFG_M2, { mod1Url: 'RadRekap_Modular_1.html' });
+      setVal('m2Mod1Url', cfg.mod1Url || 'RadRekap_Modular_1.html');
+      openModal('m2BridgeModal');
+    };
+    const closeBridge = () => closeModal('m2BridgeModal');
+    const saveBridgeConfig = () => {
+      const url = safeStr(getVal('m2Mod1Url')) || 'RadRekap_Modular_1.html';
+      saveJson(KEYS.BRIDGE_CFG_M2, { mod1Url: url });
+      toast(`Tujuan Modular 1 disimpan: ${url}`);
+    };
+    const openModular0 = () => { window.location.href = 'RadRekap_Modular_0.html'; };
+    const openModular1 = () => {
+      const cfg = loadJson(KEYS.BRIDGE_CFG_M2, { mod1Url: 'RadRekap_Modular_1.html' });
+      window.location.href = cfg.mod1Url || 'RadRekap_Modular_1.html';
+    };
+    const importBridgeJson = (ev) => {
+      const f = ev?.target?.files?.[0]; if (!f) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try { saveJson(KEYS.BRIDGE_SHARED, JSON.parse(String(reader.result || '{}'))); refreshBridge(false); closeBridge(); toast('Snapshot Bridge JSON berhasil di-import!'); }
+        catch { toast('File JSON tidak valid.', 'error'); }
+      };
+      reader.readAsText(f);
+      if (ev?.target) ev.target.value = '';
+    };
+
+    window.RadMod2 = Object.freeze({
+      switchModule, switchM5Tab, switchM6Tab, renderMod5, renderMod6,
+      openItemModal, saveItem, deleteItem, openMutasiModal, saveMutasi, deleteMutasi,
+      openSuhuModal, saveSuhu, deleteSuhu, resetLogistikDefault,
+      openAssetModal, saveAsset, deleteAsset, openPmModal, savePm, deletePm,
+      openDowntimeModal, saveDowntime, cycleDtStatus, deleteDowntime, resetInvDefault,
+      exportExcel, downloadPdf, refreshBridge, openBridge, closeBridge, saveBridgeConfig,
+      openModular0, openModular1, importBridgeJson, closeModal, closeConfirm, execConfirm,
+      getSharedData: () => state.shared
+    });
+
+    const init = () => {
+      refreshBridge(false);
+      const qs = new URLSearchParams(window.location.search);
+      const qMod = qs.get('mod');
+      const qTab = qs.get('tab');
+      const targetMod = ['modul5', 'modul6', 'home'].includes(qMod) ? qMod : 'modul5';
+      if (targetMod === 'modul5' && ['stok', 'mutasi', 'suhu'].includes(qTab)) state.m5Tab = qTab;
+      if (targetMod === 'modul6' && ['aset', 'pm', 'downtime'].includes(qTab)) state.m6Tab = qTab;
+      switchModule(targetMod);
+
+      window.addEventListener('storage', (ev) => {
+        if (ev.key === KEYS.BRIDGE_SHARED || ev.key === KEYS.M1_STAFF || ev.key === KEYS.M1_SIGNERS) refreshBridge(false);
+      });
+      window.addEventListener('load', () => {
+        if (state.activeModule === 'modul5') renderMod5();
+        else if (state.activeModule === 'modul6') renderMod6();
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        ['confirmModal', 'itemModal', 'mutasiModal', 'suhuModal', 'assetModal', 'pmModal', 'dtModal', 'm2BridgeModal'].forEach((id) => closeModal(id));
+      });
+    };
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+    else init();
+  })();
+  </script>
+</body>
+</html>
