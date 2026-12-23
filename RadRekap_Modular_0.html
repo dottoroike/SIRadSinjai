@@ -933,56 +933,187 @@
     });
   })();
   <script>
-const DRIVE_API_URL = 'https://script.google.com/macros/s/AKfycbxhhsFHDltqS5v_zLTl8-yfcOXogkBtvUmCUBsyFCguGRMoYF-ZvfwIX5-Y_cy9EdKV/exec';
+(() => {
+  'use strict';
 
-// Ambil semua isi localStorage lalu kirim ke Drive
-async function saveToDrive() {
-  const backupData = {};
-  for (let i = 0; i < localStorage.length; i++) {
-    const key = localStorage.key(i);
-    backupData[key] = localStorage.getItem(key);
-  }
+  const DRIVE_API_URL = 'https://script.google.com/macros/s/AKfycbxhhsFHDltqS5v_zLTl8-yfcOXogkBtvUmCUBsyFCguGRMoYF-ZvfwIX5-Y_cy9EdKV/exec';
+  const SYNC_PREFIX = 'radrekap_';
+  const EXCLUDE_KEYS = new Set(['radrekap_hub_auth_v1']); // Jangan sync status login lokal
+  const META_KEY = 'radrekap_drive_updated_at';
+  const DEBOUNCE_MS = 2500;
+  const FETCH_TIMEOUT_MS = 10000;
 
-  try {
-    await fetch(DRIVE_API_URL, {
-      method: 'POST',
-      body: JSON.stringify(backupData)
-    });
-    console.log('Data berhasil disinkronkan ke Drive');
-  } catch (err) {
-    console.error('Gagal simpan ke Drive:', err);
-  }
-}
+  let saveTimer = null;
+  let isSyncing = false;
+  let pendingSave = false;
 
-// Ambil JSON dari Drive lalu kembalikan ke localStorage (tanpa reload loop)
-async function loadFromDrive() {
-  try {
-    const res = await fetch(DRIVE_API_URL);
-    const driveData = await res.json();
+  // Badge status ringan di pojok kanan bawah (tidak mengganggu layout)
+  const setStatus = (text, tone = 'slate') => {
+    let el = document.getElementById('driveSyncBadge');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'driveSyncBadge';
+      el.className = 'fixed bottom-3 right-3 z-40 px-2.5 py-1 rounded-full text-[10.5px] font-semibold shadow-sm border backdrop-blur-md transition-opacity duration-300 pointer-events-none';
+      document.body.appendChild(el);
+    }
+    const styles = {
+      slate: 'bg-white/90 text-slate-600 border-slate-200',
+      amber: 'bg-amber-50/95 text-amber-800 border-amber-200',
+      lime:  'bg-lime-50/95 text-lime-800 border-lime-200',
+      rose:  'bg-rose-50/95 text-rose-700 border-rose-200'
+    };
+    el.className = `fixed bottom-3 right-3 z-40 px-2.5 py-1 rounded-full text-[10.5px] font-semibold shadow-sm border backdrop-blur-md transition-opacity duration-300 pointer-events-none ${styles[tone] || styles.slate}`;
+    el.textContent = text;
+    el.style.opacity = '1';
+    if (tone === 'lime') {
+      clearTimeout(el._hideTmr);
+      el._hideTmr = setTimeout(() => { el.style.opacity = '0'; }, 2500);
+    }
+  };
 
-    if (!driveData || typeof driveData !== 'object') return;
-
-    let adaPerubahan = false;
-    Object.keys(driveData).forEach(key => {
-      if (localStorage.getItem(key) !== driveData[key]) {
-        localStorage.setItem(key, driveData[key]);
-        adaPerubahan = true;
+  // Kumpulkan hanya key milik aplikasi (tanpa auth lokal)
+  const collectAppData = () => {
+    const data = {};
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key && key.startsWith(SYNC_PREFIX) && !EXCLUDE_KEYS.has(key)) {
+        data[key] = localStorage.getItem(key);
       }
-    });
+    }
+    return data;
+  };
 
-    sessionStorage.setItem('drive_synced', 'true');
-    if (adaPerubahan) location.reload();
-  } catch (err) {
-    console.error('Gagal memuat dari Drive:', err);
-  }
-}
+  const fetchWithTimeout = async (url, options = {}) => {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
+    try {
+      return await fetch(url, { ...options, signal: ctrl.signal });
+    } finally {
+      clearTimeout(timer);
+    }
+  };
 
-// Jalankan sinkronisasi awal otomatis sekali per tab
-window.addEventListener('DOMContentLoaded', () => {
-  if (!sessionStorage.getItem('drive_synced')) {
-    loadFromDrive();
+  // Simpan ke Google Drive
+  async function saveToDrive(reason = 'auto') {
+    if (isSyncing) {
+      pendingSave = true;
+      return;
+    }
+    isSyncing = true;
+    setStatus('Menyimpan ke Drive...', 'amber');
+
+    try {
+      const nowIso = new Date().toISOString();
+      const backupData = collectAppData();
+      backupData[META_KEY] = nowIso;
+
+      // Gunakan text/plain agar aman dari preflight CORS di Google Apps Script
+      const res = await fetchWithTimeout(DRIVE_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(backupData)
+      });
+
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      localStorage.setItem(META_KEY, nowIso);
+      setStatus(reason === 'auto' ? 'Tersimpan otomatis' : 'Tersimpan di Drive', 'lime');
+    } catch (err) {
+      console.error('Gagal simpan ke Drive:', err);
+      setStatus('Gagal sync Drive', 'rose');
+    } finally {
+      isSyncing = false;
+      if (pendingSave) {
+        pendingSave = false;
+        scheduleSave();
+      }
+    }
   }
-});
+
+  // Jadwalkan autosave dengan debounce (menghindari spam POST saat mengetik memo)
+  function scheduleSave() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => saveToDrive('auto'), DEBOUNCE_MS);
+  }
+
+  // Muat dari Google Drive (sekali per tab, cek timestamp agar tidak menimpa data lokal yang lebih baru)
+  async function loadFromDrive() {
+    isSyncing = true;
+    setStatus('Memeriksa data Drive...', 'slate');
+    try {
+      const res = await fetchWithTimeout(DRIVE_API_URL);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+      const driveData = await res.json();
+      if (!driveData || typeof driveData !== 'object') return;
+
+      const localTs = Date.parse(localStorage.getItem(META_KEY) || '') || 0;
+      const driveTs = Date.parse(driveData[META_KEY] || '') || 0;
+
+      // Jika data lokal lebih baru, jangan ditimpa — cukup dorong ke Drive
+      if (localTs > driveTs && localTs > 0) {
+        sessionStorage.setItem('drive_synced', 'true');
+        setStatus('Data lokal lebih baru', 'amber');
+        scheduleSave();
+        return;
+      }
+
+      let adaPerubahan = false;
+      Object.keys(driveData).forEach((key) => {
+        if (!key.startsWith(SYNC_PREFIX) || EXCLUDE_KEYS.has(key)) return;
+        const val = driveData[key];
+        if (typeof val === 'string' && localStorage.getItem(key) !== val) {
+          localStorage.setItem(key, val);
+          adaPerubahan = true;
+        }
+      });
+
+      sessionStorage.setItem('drive_synced', 'true');
+      if (adaPerubahan) {
+        location.reload();
+      } else {
+        setStatus('Data sinkron', 'lime');
+      }
+    } catch (err) {
+      console.error('Gagal memuat dari Drive:', err);
+      setStatus('Offline / gagal muat Drive', 'rose');
+    } finally {
+      isSyncing = false;
+    }
+  }
+
+  // Pantau perubahan localStorage di tab ini (memo, tema, setting)
+  const origSetItem = localStorage.setItem.bind(localStorage);
+  localStorage.setItem = function (key, value) {
+    const prev = localStorage.getItem(key);
+    origSetItem(key, value);
+    if (
+      key &&
+      key.startsWith(SYNC_PREFIX) &&
+      !EXCLUDE_KEYS.has(key) &&
+      key !== META_KEY &&
+      prev !== String(value)
+    ) {
+      scheduleSave();
+    }
+  };
+
+  // Pantau perubahan dari tab lain (mis. Modul 1–7)
+  window.addEventListener('storage', (ev) => {
+    if (ev.key && ev.key.startsWith(SYNC_PREFIX) && !EXCLUDE_KEYS.has(ev.key) && ev.key !== META_KEY) {
+      scheduleSave();
+    }
+  });
+
+  // Ekspos fungsi jika ingin dipanggil manual dari tombol UI
+  window.DriveSync = Object.freeze({ save: () => saveToDrive('manual'), load: loadFromDrive });
+
+  // Jalankan sync awal sekali per tab
+  window.addEventListener('DOMContentLoaded', () => {
+    if (!sessionStorage.getItem('drive_synced')) {
+      loadFromDrive();
+    }
+  });
+})();
 </script>
 </body>
 </html>
