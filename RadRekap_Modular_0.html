@@ -938,7 +938,7 @@
 
   const DRIVE_API_URL = 'https://script.google.com/macros/s/AKfycbxhhsFHDltqS5v_zLTl8-yfcOXogkBtvUmCUBsyFCguGRMoYF-ZvfwIX5-Y_cy9EdKV/exec';
   const SYNC_PREFIX = 'radrekap_';
-  const EXCLUDE_KEYS = new Set(['radrekap_hub_auth_v1']); // Jangan sync status login lokal
+  const EXCLUDE_KEYS = new Set(['radrekap_hub_auth_v1']);
   const META_KEY = 'radrekap_drive_updated_at';
   const DEBOUNCE_MS = 2500;
   const FETCH_TIMEOUT_MS = 10000;
@@ -946,8 +946,8 @@
   let saveTimer = null;
   let isSyncing = false;
   let pendingSave = false;
+  let isApplyingRemote = false;
 
-  // Badge status ringan di pojok kanan bawah (tidak mengganggu layout)
   const setStatus = (text, tone = 'slate') => {
     let el = document.getElementById('driveSyncBadge');
     if (!el) {
@@ -971,7 +971,6 @@
     }
   };
 
-  // Kumpulkan hanya key milik aplikasi (tanpa auth lokal)
   const collectAppData = () => {
     const data = {};
     for (let i = 0; i < localStorage.length; i++) {
@@ -993,7 +992,16 @@
     }
   };
 
-  // Simpan ke Google Drive
+  const parseAppsScriptJson = async (res) => {
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const raw = await res.text();
+    try {
+      return JSON.parse(raw);
+    } catch {
+      throw new Error('Respons Apps Script bukan JSON valid');
+    }
+  };
+
   async function saveToDrive(reason = 'auto') {
     if (isSyncing) {
       pendingSave = true;
@@ -1007,15 +1015,18 @@
       const backupData = collectAppData();
       backupData[META_KEY] = nowIso;
 
-      // Gunakan text/plain agar aman dari preflight CORS di Google Apps Script
       const res = await fetchWithTimeout(DRIVE_API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify(backupData)
       });
 
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      localStorage.setItem(META_KEY, nowIso);
+      const payload = await parseAppsScriptJson(res);
+      if (payload && payload.ok === false) {
+        throw new Error(payload.error || 'Apps Script menolak simpan');
+      }
+
+      origSetItem(META_KEY, nowIso);
       setStatus(reason === 'auto' ? 'Tersimpan otomatis' : 'Tersimpan di Drive', 'lime');
     } catch (err) {
       console.error('Gagal simpan ke Drive:', err);
@@ -1029,27 +1040,51 @@
     }
   }
 
-  // Jadwalkan autosave dengan debounce (menghindari spam POST saat mengetik memo)
   function scheduleSave() {
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => saveToDrive('auto'), DEBOUNCE_MS);
   }
 
-  // Muat dari Google Drive (sekali per tab, cek timestamp agar tidak menimpa data lokal yang lebih baru)
+  function flushSaveOnLeave() {
+    if (!saveTimer && !pendingSave) return;
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    pendingSave = false;
+
+    const nowIso = new Date().toISOString();
+    const backupData = collectAppData();
+    backupData[META_KEY] = nowIso;
+    const body = JSON.stringify(backupData);
+
+    try {
+      if (navigator.sendBeacon) {
+        const blob = new Blob([body], { type: 'text/plain;charset=utf-8' });
+        if (navigator.sendBeacon(DRIVE_API_URL, blob)) {
+          origSetItem(META_KEY, nowIso);
+          return;
+        }
+      }
+    } catch (_) {}
+
+    fetch(DRIVE_API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body,
+      keepalive: true
+    }).catch(() => {});
+  }
+
   async function loadFromDrive() {
     isSyncing = true;
     setStatus('Memeriksa data Drive...', 'slate');
     try {
       const res = await fetchWithTimeout(DRIVE_API_URL);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-
-      const driveData = await res.json();
+      const driveData = await parseAppsScriptJson(res);
       if (!driveData || typeof driveData !== 'object') return;
 
       const localTs = Date.parse(localStorage.getItem(META_KEY) || '') || 0;
       const driveTs = Date.parse(driveData[META_KEY] || '') || 0;
 
-      // Jika data lokal lebih baru, jangan ditimpa — cukup dorong ke Drive
       if (localTs > driveTs && localTs > 0) {
         sessionStorage.setItem('drive_synced', 'true');
         setStatus('Data lokal lebih baru', 'amber');
@@ -1058,14 +1093,22 @@
       }
 
       let adaPerubahan = false;
-      Object.keys(driveData).forEach((key) => {
-        if (!key.startsWith(SYNC_PREFIX) || EXCLUDE_KEYS.has(key)) return;
-        const val = driveData[key];
-        if (typeof val === 'string' && localStorage.getItem(key) !== val) {
-          localStorage.setItem(key, val);
-          adaPerubahan = true;
+      isApplyingRemote = true;
+      try {
+        Object.keys(driveData).forEach((key) => {
+          if (!key.startsWith(SYNC_PREFIX) || EXCLUDE_KEYS.has(key)) return;
+          const val = driveData[key];
+          if (typeof val === 'string' && localStorage.getItem(key) !== val) {
+            origSetItem(key, val);
+            adaPerubahan = true;
+          }
+        });
+        if (typeof driveData[META_KEY] === 'string') {
+          origSetItem(META_KEY, driveData[META_KEY]);
         }
-      });
+      } finally {
+        isApplyingRemote = false;
+      }
 
       sessionStorage.setItem('drive_synced', 'true');
       if (adaPerubahan) {
@@ -1081,12 +1124,12 @@
     }
   }
 
-  // Pantau perubahan localStorage di tab ini (memo, tema, setting)
   const origSetItem = localStorage.setItem.bind(localStorage);
   localStorage.setItem = function (key, value) {
     const prev = localStorage.getItem(key);
     origSetItem(key, value);
     if (
+      !isApplyingRemote &&
       key &&
       key.startsWith(SYNC_PREFIX) &&
       !EXCLUDE_KEYS.has(key) &&
@@ -1097,17 +1140,19 @@
     }
   };
 
-  // Pantau perubahan dari tab lain (mis. Modul 1–7)
   window.addEventListener('storage', (ev) => {
     if (ev.key && ev.key.startsWith(SYNC_PREFIX) && !EXCLUDE_KEYS.has(ev.key) && ev.key !== META_KEY) {
       scheduleSave();
     }
   });
 
-  // Ekspos fungsi jika ingin dipanggil manual dari tombol UI
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flushSaveOnLeave();
+  });
+  window.addEventListener('pagehide', flushSaveOnLeave);
+
   window.DriveSync = Object.freeze({ save: () => saveToDrive('manual'), load: loadFromDrive });
 
-  // Jalankan sync awal sekali per tab
   window.addEventListener('DOMContentLoaded', () => {
     if (!sessionStorage.getItem('drive_synced')) {
       loadFromDrive();
