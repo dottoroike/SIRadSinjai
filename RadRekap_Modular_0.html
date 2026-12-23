@@ -932,7 +932,7 @@
       document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSettings(); });
     });
   })();
-  <script>
+ <script>
 (() => {
   'use strict';
 
@@ -947,6 +947,9 @@
   let isSyncing = false;
   let pendingSave = false;
   let isApplyingRemote = false;
+
+  // Deklarasi di atas agar aman dari TDZ saat dipanggil oleh saveToDrive/flushSaveOnLeave/loadFromDrive
+  const origSetItem = localStorage.setItem.bind(localStorage);
 
   const setStatus = (text, tone = 'slate') => {
     let el = document.getElementById('driveSyncBadge');
@@ -1079,11 +1082,16 @@
     setStatus('Memeriksa data Drive...', 'slate');
     try {
       const res = await fetchWithTimeout(DRIVE_API_URL);
-      const driveData = await parseAppsScriptJson(res);
-      if (!driveData || typeof driveData !== 'object') return;
+      const parsed = await parseAppsScriptJson(res);
+      if (!parsed || typeof parsed !== 'object' || parsed.ok === false) {
+        sessionStorage.setItem('drive_synced', 'true');
+        setStatus('Data Drive kosong / ditolak', 'amber');
+        return;
+      }
 
+      const driveData = (parsed.data && typeof parsed.data === 'object') ? parsed.data : parsed;
       const localTs = Date.parse(localStorage.getItem(META_KEY) || '') || 0;
-      const driveTs = Date.parse(driveData[META_KEY] || '') || 0;
+      const driveTs = Date.parse(driveData[META_KEY] || parsed[META_KEY] || '') || 0;
 
       if (localTs > driveTs && localTs > 0) {
         sessionStorage.setItem('drive_synced', 'true');
@@ -1096,15 +1104,16 @@
       isApplyingRemote = true;
       try {
         Object.keys(driveData).forEach((key) => {
-          if (!key.startsWith(SYNC_PREFIX) || EXCLUDE_KEYS.has(key)) return;
+          if (!key.startsWith(SYNC_PREFIX) || EXCLUDE_KEYS.has(key) || key === META_KEY) return;
           const val = driveData[key];
           if (typeof val === 'string' && localStorage.getItem(key) !== val) {
             origSetItem(key, val);
             adaPerubahan = true;
           }
         });
-        if (typeof driveData[META_KEY] === 'string') {
-          origSetItem(META_KEY, driveData[META_KEY]);
+        const remoteMeta = driveData[META_KEY] || parsed[META_KEY];
+        if (typeof remoteMeta === 'string' && remoteMeta) {
+          origSetItem(META_KEY, remoteMeta);
         }
       } finally {
         isApplyingRemote = false;
@@ -1124,7 +1133,6 @@
     }
   }
 
-  const origSetItem = localStorage.setItem.bind(localStorage);
   localStorage.setItem = function (key, value) {
     const prev = localStorage.getItem(key);
     origSetItem(key, value);
